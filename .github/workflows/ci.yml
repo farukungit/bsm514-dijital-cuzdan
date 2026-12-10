@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: derleme, lint ve birim testler
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: OpenAPI lint (design-first sözleşmeler)
+        run: npm run lint:openapi
+      - name: OpenAPI'den üretilen tipler güncel mi
+        run: |
+          npm run gen:types
+          git diff --exit-code -- '**/generated/*.ts'
+      - name: Tip kontrolü (tüm workspace'ler)
+        run: npm run typecheck
+      - name: Derleme
+        run: npm run build
+      - name: Birim testler
+        run: npm test
+
+  e2e:
+    name: uçtan uca testler ve bütünlük testi
+    needs: build-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Sistemi ayağa kaldır (tek komut, healthcheck'leri bekler)
+        run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Uçtan uca testler (yalnız gateway üzerinden)
+        run: npm run test:e2e
+      - name: Bütünlük testi (1000 transfer, %15 rastgele hata, 8 değişmez)
+        run: bash scripts/integrity-run.sh 1000 16 0.15
+      - name: Hata olursa servis logları
+        if: failure()
+        run: docker compose ps && docker compose logs --no-color --tail 200
+      - name: Kapat
+        if: always()
+        run: docker compose down -v
