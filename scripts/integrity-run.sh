@@ -6,29 +6,32 @@ set -euo pipefail
 G=${GATEWAY_URL:-http://localhost:8080}/api
 COUNT=${1:-1000}; CONC=${2:-16}; P=${3:-0.15}
 json() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log(eval(process.argv[1]))})' "$1"; }
-# Giriş ucu IP başına dakikada 20 istekle sınırlı; CI'da e2e + newman bu kotayı doldurabiliyor.
-# 429 gelirse Retry-After kadar bekleyip yeniden dener (istemcinin doğru davranışı budur).
-HDR=$(mktemp)
-login() {
-  local code wait
-  for _ in 1 2 3 4 5; do
-    code=$(curl -s -D "$HDR" -o "$HDR.body" -w '%{http_code}' -X POST "$G/v1/auth/login" -H 'content-type: application/json' \
-      -d "{\"email\":\"${ADMIN_EMAIL:-admin@cuzdan.dev}\",\"password\":\"${ADMIN_PASSWORD:-Admin123!}\"}")
-    if [ "$code" = 200 ]; then json j.accessToken < "$HDR.body"; return 0; fi
-    if [ "$code" != 429 ]; then echo "giriş başarısız: HTTP $code" >&2; return 1; fi
-    wait=$(grep -i '^retry-after:' "$HDR" | tr -dc 0-9 || true); wait=${wait:-10}
-    echo "giriş hız sınırına takıldı, ${wait}s bekleniyor" >&2
-    sleep "$wait"
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+TOKEN=
+
+# Gateway IP başına hız sınırı uygular (giriş: 20/dk, genel: 300/dk). CI'da e2e + newman kotayı doldurabilir;
+# 429 gelirse Retry-After kadar bekleyip yeniden dener. Diğer hatalarda gövdeyi yazdırıp çıkar.
+api() {
+  local method=$1 path=$2 body=${3:-} code wait
+  for _ in 1 2 3 4 5 6; do
+    code=$(curl -s -D "$TMP/h" -o "$TMP/b" -w '%{http_code}' -X "$method" "$G$path" \
+      -H 'content-type: application/json' ${TOKEN:+-H "authorization: Bearer $TOKEN"} ${body:+-d "$body"})
+    case $code in
+      2??) cat "$TMP/b"; return 0 ;;
+      429) wait=$(grep -i '^retry-after:' "$TMP/h" | tr -dc 0-9 || true); wait=${wait:-10}
+           echo "hız sınırı ($method $path), ${wait}s bekleniyor" >&2; sleep "$wait" ;;
+      *)   echo "$method $path → HTTP $code: $(cat "$TMP/b")" >&2; return 1 ;;
+    esac
   done
-  return 1
+  echo "$method $path: hız sınırı aşılamadı" >&2; return 1
 }
-TOKEN=$(login)
-RUN=$(curl -sf -X POST "$G/v1/admin/integrity-tests" -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d "{\"count\":$COUNT,\"concurrency\":$CONC,\"faultProbability\":$P}")
+
+TOKEN=$(api POST /v1/auth/login "{\"email\":\"${ADMIN_EMAIL:-admin@cuzdan.dev}\",\"password\":\"${ADMIN_PASSWORD:-Admin123!}\"}" | json j.accessToken)
+RUN=$(api POST /v1/admin/integrity-tests "{\"count\":$COUNT,\"concurrency\":$CONC,\"faultProbability\":$P}")
 ID=$(echo "$RUN" | json j.id)
 echo "bütünlük testi $ID: $COUNT transfer, eşzamanlılık $CONC, hata olasılığı $P"
 while :; do
-  R=$(curl -sf "$G/v1/admin/integrity-tests/$ID" -H "authorization: Bearer $TOKEN")
+  R=$(api GET "/v1/admin/integrity-tests/$ID")
   ST=$(echo "$R" | json j.status)
   echo "  $(echo "$R" | json '`${j.phase.padEnd(9)} ${j.progress.finished}/${j.progress.total}  ✓${j.progress.completed} ↺${j.progress.rolledBack} ✗${j.progress.failed}`')"
   [ "$ST" = RUNNING ] || break
