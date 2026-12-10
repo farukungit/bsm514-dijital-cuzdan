@@ -16,9 +16,11 @@ import {
   DEMO_USERS,
   money,
   toDecimal,
+  withTx,
   type Pool,
 } from '@cuzdan/common';
 import { applyOperation, maskName, type OperationRow, type WalletRow } from './operations.js';
+import { postLedger, transferEffects, verifyLedger } from './ledger.js';
 import type { components } from './generated/api.js';
 
 type WalletV2 = components['schemas']['WalletV2'];
@@ -49,18 +51,23 @@ const toV1 = (w: WalletRow): WalletV1 => ({
 
 async function seed(pool: Pool): Promise<void> {
   for (const u of DEMO_USERS) {
-    const ins = await pool.query(
-      `INSERT INTO wallets (id, user_id, account_no, owner_name, balance_minor, status)
-       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
-      [u.walletId, u.id, u.accountNo, u.fullName, u.balanceMinor, u.walletStatus],
-    );
-    if (ins.rowCount && u.balanceMinor > 0) {
-      await pool.query(
-        `INSERT INTO wallet_operations (id, wallet_id, type, amount_minor, balance_after_minor, idempotency_key)
-         VALUES ($1,$2,'DEPOSIT',$3,$3,$4) ON CONFLICT DO NOTHING`,
-        [randomUUID(), u.walletId, u.balanceMinor, `seed:${u.walletId}`],
+    await withTx(pool, async (c) => {
+      const ins = await c.query(
+        `INSERT INTO wallets (id, user_id, account_no, owner_name, balance_minor, status)
+         VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
+        [u.walletId, u.id, u.accountNo, u.fullName, u.balanceMinor, u.walletStatus],
       );
-    }
+      if (ins.rowCount && u.balanceMinor > 0) {
+        // Açılış bakiyesi de defterden geçer: EXTERNAL → cüzdan
+        const opId = randomUUID();
+        await c.query(
+          `INSERT INTO wallet_operations (id, wallet_id, type, amount_minor, balance_after_minor, idempotency_key)
+           VALUES ($1,$2,'DEPOSIT',$3,$3,$4)`,
+          [opId, u.walletId, u.balanceMinor, `seed:${u.walletId}`],
+        );
+        await postLedger(c, opId, 'DEPOSIT', u.walletId, u.balanceMinor);
+      }
+    });
   }
 }
 
@@ -198,6 +205,41 @@ async function main() {
   spec.route(app, 'internalApplyOperation', {
     preHandler: [requireInternalKey],
     handler: async (req) => applyOperation(pool, log, req.body as OperationRequest),
+  });
+
+  // ---------- Çift taraflı defter ----------
+  spec.route(app, 'adminVerifyLedger', { preHandler: admin, handler: async () => verifyLedger(pool) });
+
+  spec.route(app, 'adminListLedgerEntries', {
+    preHandler: admin,
+    handler: async (req) => {
+      const q = req.query as { limit: number; transferId?: string; account?: string };
+      const { rows } = await pool.query<{ id: string; journal_id: string; account: string; amount_minor: number; type: string; transfer_id: string | null; created_at: Date; account_no: string | null }>(
+        `SELECT l.id, l.journal_id, l.account, l.amount_minor, o.type, o.transfer_id, l.created_at, w.account_no
+           FROM ledger_entries l JOIN wallet_operations o ON o.id = l.journal_id
+           LEFT JOIN wallets w ON l.account = 'W:' || w.id
+          WHERE ($1::uuid IS NULL OR o.transfer_id = $1) AND ($2::text IS NULL OR l.account = $2)
+          ORDER BY l.id DESC LIMIT $3`,
+        [q.transferId ?? null, q.account ?? null, q.limit],
+      );
+      return {
+        items: rows.map((r) => ({
+          id: Number(r.id),
+          journalId: r.journal_id,
+          account: r.account,
+          ...(r.account_no ? { accountNo: r.account_no } : {}),
+          amountMinor: r.amount_minor,
+          operationType: r.type,
+          ...(r.transfer_id ? { transferId: r.transfer_id } : {}),
+          createdAt: r.created_at.toISOString(),
+        })),
+      };
+    },
+  });
+
+  spec.route(app, 'internalTransferEffects', {
+    preHandler: [requireInternalKey],
+    handler: async (req) => ({ items: await transferEffects(pool, (req.body as { transferIds: string[] }).transferIds) }),
   });
 
   const missing = spec.unbound();

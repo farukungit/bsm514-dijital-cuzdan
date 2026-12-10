@@ -248,6 +248,92 @@ paths:
           $ref: './common.yaml#/components/responses/Problem'
         '422':
           $ref: './common.yaml#/components/responses/Problem'
+  /v1/admin/ledger/verify:
+    get:
+      operationId: adminVerifyLedger
+      tags: [admin]
+      summary: Çift taraflı defter denetimi (toplam sıfır, kayıtlar dengeli, bakiye = defter, negatif bakiye yok)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Denetim raporu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerReport'
+        '403':
+          $ref: './common.yaml#/components/responses/Problem'
+  /v1/admin/ledger/entries:
+    get:
+      operationId: adminListLedgerEntries
+      tags: [admin]
+      summary: Defter satırları (en yeni önce); transfer veya hesaba göre süzülebilir
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/Limit'
+        - name: transferId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: account
+          in: query
+          required: false
+          description: W:<walletId>, SYS:TRANSIT veya SYS:EXTERNAL
+          schema:
+            type: string
+            maxLength: 60
+      responses:
+        '200':
+          description: Defter satırları
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LedgerEntry'
+  /internal/ledger/transfer-effects:
+    post:
+      operationId: internalTransferEffects
+      tags: [internal]
+      summary: Verilen transferlerin defterdeki net etkisi (bütünlük testi için)
+      security:
+        - internalKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [transferIds]
+              properties:
+                transferIds:
+                  type: array
+                  maxItems: 5000
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: Transfer başına borç/alacak/iade toplamları
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TransferEffect'
 components:
   parameters:
     AccountNo:
@@ -375,3 +461,95 @@ components:
         createdAt:
           type: string
           format: date-time
+    LedgerEntry:
+      type: object
+      required: [id, journalId, account, amountMinor, operationType, createdAt]
+      properties:
+        id:
+          type: integer
+        journalId:
+          type: string
+          format: uuid
+        account:
+          type: string
+        accountNo:
+          type: string
+        amountMinor:
+          type: integer
+          description: Pozitif = hesaba giriş, negatif = hesaptan çıkış
+        operationType:
+          $ref: '#/components/schemas/OperationType'
+        transferId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    LedgerReport:
+      type: object
+      required: [checkedAt, ok, totals, journals, entries, walletMismatches, negativeBalances, violations]
+      properties:
+        checkedAt:
+          type: string
+          format: date-time
+        ok:
+          type: boolean
+        totals:
+          type: object
+          required: [walletsMinor, transitMinor, externalMinor, sumMinor]
+          properties:
+            walletsMinor:
+              type: integer
+              description: Tüm cüzdanlardaki toplam para
+            transitMinor:
+              type: integer
+              description: Yoldaki para (sürmekte olan sagalar; durgun sistemde 0)
+            externalMinor:
+              type: integer
+              description: Sisteme dışarıdan giren paranın negatifi
+            sumMinor:
+              type: integer
+              description: Tüm defter toplamı; daima 0 olmalı
+        journals:
+          type: object
+          required: [count, unbalanced]
+          properties:
+            count:
+              type: integer
+            unbalanced:
+              type: integer
+        entries:
+          type: integer
+        walletMismatches:
+          type: array
+          items:
+            type: object
+            required: [walletId, accountNo, balanceMinor, ledgerMinor]
+            properties:
+              walletId:
+                type: string
+              accountNo:
+                type: string
+              balanceMinor:
+                type: integer
+              ledgerMinor:
+                type: integer
+        negativeBalances:
+          type: integer
+        violations:
+          type: array
+          items:
+            type: string
+    TransferEffect:
+      type: object
+      required: [transferId, debitedMinor, creditedMinor, refundedMinor, netMinor]
+      properties:
+        transferId:
+          type: string
+        debitedMinor:
+          type: integer
+        creditedMinor:
+          type: integer
+        refundedMinor:
+          type: integer
+        netMinor:
+          type: integer

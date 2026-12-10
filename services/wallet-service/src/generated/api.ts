@@ -177,6 +177,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/ledger/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Çift taraflı defter denetimi (toplam sıfır, kayıtlar dengeli, bakiye = defter, negatif bakiye yok) */
+        get: operations["adminVerifyLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/ledger/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Defter satırları (en yeni önce); transfer veya hesaba göre süzülebilir */
+        get: operations["adminListLedgerEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/ledger/transfer-effects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verilen transferlerin defterdeki net etkisi (bütünlük testi için) */
+        post: operations["internalTransferEffects"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -246,6 +297,54 @@ export interface components {
             transferId?: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        LedgerEntry: {
+            id: number;
+            /** Format: uuid */
+            journalId: string;
+            account: string;
+            accountNo?: string;
+            /** @description Pozitif = hesaba giriş, negatif = hesaptan çıkış */
+            amountMinor: number;
+            operationType: components["schemas"]["OperationType"];
+            transferId?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        LedgerReport: {
+            /** Format: date-time */
+            checkedAt: string;
+            ok: boolean;
+            totals: {
+                /** @description Tüm cüzdanlardaki toplam para */
+                walletsMinor: number;
+                /** @description Yoldaki para (sürmekte olan sagalar; durgun sistemde 0) */
+                transitMinor: number;
+                /** @description Sisteme dışarıdan giren paranın negatifi */
+                externalMinor: number;
+                /** @description Tüm defter toplamı; daima 0 olmalı */
+                sumMinor: number;
+            };
+            journals: {
+                count: number;
+                unbalanced: number;
+            };
+            entries: number;
+            walletMismatches: {
+                walletId: string;
+                accountNo: string;
+                balanceMinor: number;
+                ledgerMinor: number;
+            }[];
+            negativeBalances: number;
+            violations: string[];
+        };
+        TransferEffect: {
+            transferId: string;
+            debitedMinor: number;
+            creditedMinor: number;
+            refundedMinor: number;
+            netMinor: number;
         };
         /** @description RFC 7807 (application/problem+json) hata modeli. */
         Problem: {
@@ -551,6 +650,82 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+        };
+    };
+    adminVerifyLedger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Denetim raporu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerReport"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    adminListLedgerEntries: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                transferId?: string;
+                /** @description W:<walletId>, SYS:TRANSIT veya SYS:EXTERNAL */
+                account?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Defter satırları */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["LedgerEntry"][];
+                    };
+                };
+            };
+        };
+    };
+    internalTransferEffects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    transferIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Transfer başına borç/alacak/iade toplamları */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["TransferEffect"][];
+                    };
+                };
+            };
         };
     };
 }

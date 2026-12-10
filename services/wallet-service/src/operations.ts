@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Errors, type Pool, type Logger } from '@cuzdan/common';
+import { postLedger } from './ledger.js';
 
 export type OpType = 'DEBIT' | 'CREDIT' | 'REFUND' | 'DEPOSIT';
 
@@ -62,7 +63,8 @@ const fromRow = (r: OperationRow, replayed: boolean): OperationResult => ({
  * 2) İyimser kilitleme: bakiye "UPDATE ... WHERE version = okunan_version" ile yazılır. Bu arada
  *    başka bir işlem cüzdanı değiştirdiyse 0 satır güncellenir; okuma-hesaplama-yazma yeniden denenir.
  *    Satırı uzun süre kilitlemek (SELECT FOR UPDATE) yerine çakışma nadir olduğu varsayımıyla çalışır.
- * 3) İş kuralları: kapalı cüzdan borçlandırılamaz/alacaklandırılamaz, bakiye eksiye düşemez,
+ * 3) Her hareket çift taraflı deftere aynı transaction'da işlenir (bkz. ledger.ts).
+ * 4) İş kuralları: kapalı cüzdan borçlandırılamaz/alacaklandırılamaz, bakiye eksiye düşemez,
  *    iade (REFUND) yalnızca aynı transferin önceki bir borcuna karşılık ve en fazla onun tutarı kadar yapılabilir.
  */
 export async function applyOperation(pool: Pool, log: Logger, input: OperationInput): Promise<OperationResult> {
@@ -113,6 +115,8 @@ export async function applyOperation(pool: Pool, log: Logger, input: OperationIn
          VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
         [randomUUID(), wallet.id, input.type, input.amountMinor, newBalance, input.idempotencyKey, input.transferId ?? null],
       );
+      // Çift taraflı defter: bakiye ile AYNI transaction'da; dengesizse commit reddedilir.
+      await postLedger(client, ins.rows[0].id, input.type, wallet.id, input.amountMinor);
       await client.query('COMMIT');
       log.info({ walletId: wallet.id, type: input.type, amountMinor: input.amountMinor, balanceAfterMinor: newBalance, version: wallet.version + 1 }, 'bakiye güncellendi');
       return fromRow(ins.rows[0], false);
