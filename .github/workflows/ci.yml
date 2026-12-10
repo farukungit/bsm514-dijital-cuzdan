@@ -51,6 +51,8 @@ jobs:
         run: docker compose up -d --build --wait --wait-timeout 300
       - name: Uçtan uca testler (yalnız gateway üzerinden)
         run: npm run test:e2e
+      - name: Postman koleksiyonu (newman, tüm uçlar)
+        run: npm run test:postman
       - name: Bütünlük testi (1000 transfer, %15 rastgele hata, 8 değişmez)
         run: bash scripts/integrity-run.sh 1000 16 0.15
       - name: Hata olursa servis logları

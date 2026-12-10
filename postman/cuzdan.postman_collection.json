@@ -1,0 +1,1870 @@
+{
+  "info": {
+    "name": "Dijital Cüzdan API (gateway)",
+    "description": "Tüm istekler gateway üzerinden (/api). Token klasör düzeyinde otomatik alınır ve süresi dolana dek önbellekte tutulur. Koşu: npm run test:postman",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "userEmail",
+      "value": "ayse@cuzdan.dev"
+    },
+    {
+      "key": "userPassword",
+      "value": "Demo1234!"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@cuzdan.dev"
+    },
+    {
+      "key": "adminPassword",
+      "value": "Admin123!"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Kimlik (herkese açık)",
+      "description": "Giriş ve kayıt. Token gerektirmez; gateway bu uçlara sıkı rate limit uygular.",
+      "item": [
+        {
+          "name": "Giriş (USER)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('JWT ve rol döner', () => { const j = pm.response.json(); pm.expect(j.tokenType).to.eql('Bearer'); pm.expect(j.user.role).to.eql('USER'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Giriş: yanlış parola → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('RFC 7807 problem+json', () => { pm.expect(pm.response.headers.get('content-type')).to.include('problem+json'); pm.expect(pm.response.json()).to.have.property('code'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"yanlis-parola-1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Kayıt (yeni kullanıcı)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('newEmail', 'pm-' + Date.now() + '@cuzdan.dev');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.test('yeni kullanıcı USER rolünde', () => pm.expect(pm.response.json().user.role).to.eql('USER'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"Postman123\",\n  \"fullName\": \"Postman Deneme\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Kayıt: zayıf parola → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test('RFC 7807 problem+json', () => { pm.expect(pm.response.headers.get('content-type')).to.include('problem+json'); pm.expect(pm.response.json()).to.have.property('code'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"zayif@cuzdan.dev\",\n  \"password\": \"kisa\",\n  \"fullName\": \"X\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Kullanıcı: cüzdan",
+      "description": "USER rolü (Ayşe). v1 ve v2 aynı veriyi farklı sözleşmeyle döner.",
+      "item": [
+        {
+          "name": "Profilim",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('e-posta', () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('userEmail')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cüzdanım v1 (ondalık TL, kullanımdan kalkıyor)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('v1: bakiye sayı', () => pm.expect(pm.response.json().balance).to.be.a('number'));",
+                  "pm.test('Deprecation başlığı', () => pm.expect(pm.response.headers.has('deprecation')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/wallets/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cüzdanım v2 (kuruş + para nesnesi)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const j = pm.response.json(); pm.test('v2: tamsayı kuruş', () => pm.expect(Number.isInteger(j.balance.amountMinor)).to.be.true); pm.collectionVariables.set('userWalletId', j.id); pm.collectionVariables.set('userBalance', j.balance.amountMinor);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/wallets/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "wallets",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Hesap hareketlerim",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/wallets/me/operations?limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets",
+                "me",
+                "operations"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Alıcı hesabı sorgula",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('maskeli ad döner', () => pm.expect(pm.response.json().ownerName).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/wallets/lookup/CZ10000003",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets",
+                "lookup",
+                "CZ10000003"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Olmayan hesap → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test('RFC 7807 problem+json', () => { pm.expect(pm.response.headers.get('content-type')).to.include('problem+json'); pm.expect(pm.response.json()).to.have.property('code'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/wallets/lookup/CZ99999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets",
+                "lookup",
+                "CZ99999999"
+              ]
+            }
+          }
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Otomatik token (user): önbellekte geçerli token yoksa giriş yapar.",
+              "const role = 'user';",
+              "const cached = pm.collectionVariables.get(role + 'Token');",
+              "const exp = Number(pm.collectionVariables.get(role + 'TokenExp') || 0);",
+              "if (cached && Date.now() < exp - 30000) {",
+              "  pm.collectionVariables.set('token', cached);",
+              "} else {",
+              "  pm.sendRequest({",
+              "    url: pm.collectionVariables.get('baseUrl') + '/api/v1/auth/login',",
+              "    method: 'POST',",
+              "    header: { 'content-type': 'application/json' },",
+              "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get(role + 'Email'), password: pm.collectionVariables.get(role + 'Password') }) },",
+              "  }, (err, res) => {",
+              "    if (err || res.code !== 200) throw new Error('otomatik giriş başarısız: ' + (err || res.code));",
+              "    const j = res.json();",
+              "    pm.collectionVariables.set(role + 'Token', j.accessToken);",
+              "    pm.collectionVariables.set(role + 'TokenExp', String(Date.now() + j.expiresIn * 1000));",
+              "    pm.collectionVariables.set('token', j.accessToken);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Kullanıcı: transfer (saga)",
+      "description": "Prefer: wait=10 ile yanıt saga bitince döner. Idempotency-Key her istekte yeni üretilir; tekrar isteği aynı anahtarı kullanır.",
+      "item": [
+        {
+          "name": "Transfer v2 → COMPLETED",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('idemKey', pm.variables.replaceIn('{{$guid}}'));",
+                  "pm.collectionVariables.set('cid', 'pm-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200 / 202', () => pm.expect(pm.response.code).to.be.oneOf([200, 202]));",
+                  "const j = pm.response.json(); pm.collectionVariables.set('transferId', j.id);",
+                  "pm.test('saga tamamlandı', () => pm.expect(j.status).to.eql('COMPLETED'));",
+                  "pm.test('saga adımları görünür', () => pm.expect(j.saga.steps.map(s => s.step)).to.include.members(['FRAUD_CHECK', 'DEBIT_SENDER', 'CREDIT_RECEIVER']));",
+                  "pm.test('korelasyon ID transfere işlendi', () => pm.expect(j.correlationId).to.eql(pm.collectionVariables.get('cid')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              },
+              {
+                "key": "Prefer",
+                "value": "wait=10"
+              },
+              {
+                "key": "x-correlation-id",
+                "value": "{{cid}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "transfers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toAccountNo\": \"CZ10000003\",\n  \"amountMinor\": 1250,\n  \"description\": \"Postman v2\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Aynı Idempotency-Key ile tekrar → aynı transfer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('aynı transfer id', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('transferId')));",
+                  "pm.test('Idempotent-Replayed başlığı', () => pm.expect(pm.response.headers.get('idempotent-replayed')).to.eql('true'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              },
+              {
+                "key": "Prefer",
+                "value": "wait=10"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "transfers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toAccountNo\": \"CZ10000003\",\n  \"amountMinor\": 1250,\n  \"description\": \"Postman v2\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Transfer v1 (ondalık tutarlı yanıt)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200 / 202', () => pm.expect(pm.response.code).to.be.oneOf([200, 202]));",
+                  "pm.test('v1: amount ondalık TL', () => pm.expect(pm.response.json().amount).to.eql(5));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Prefer",
+                "value": "wait=10"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toAccountNo\": \"CZ10000003\",\n  \"amountMinor\": 500,\n  \"description\": \"Postman v1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Kapalı hesaba transfer → telafi (ROLLED_BACK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200 / 202', () => pm.expect(pm.response.code).to.be.oneOf([200, 202]));",
+                  "const j = pm.response.json(); pm.collectionVariables.set('rolledBackId', j.id);",
+                  "pm.test('ROLLED_BACK', () => pm.expect(j.status).to.eql('ROLLED_BACK'));",
+                  "pm.test('telafi adımı çalıştı', () => pm.expect(j.saga.compensated).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Prefer",
+                "value": "wait=10"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "transfers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toAccountNo\": \"CZ10000004\",\n  \"amountMinor\": 700,\n  \"description\": \"Telafi senaryosu\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Geçersiz tutar → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test('RFC 7807 problem+json', () => { pm.expect(pm.response.headers.get('content-type')).to.include('problem+json'); pm.expect(pm.response.json()).to.have.property('code'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "transfers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toAccountNo\": \"CZ10000003\",\n  \"amountMinor\": -1\n}"
+            }
+          }
+        },
+        {
+          "name": "Idempotency-Key yok → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "pm.test('RFC 7807 problem+json', () => { pm.expect(pm.response.headers.get('content-type')).to.include('problem+json'); pm.expect(pm.response.json()).to.have.property('code'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "transfers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toAccountNo\": \"CZ10000003\",\n  \"amountMinor\": 100\n}"
+            }
+          }
+        },
+        {
+          "name": "Transferlerim v1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Transferlerim v2 (imleçli)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('items dizisi', () => pm.expect(pm.response.json().items).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/transfers?limit=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "transfers"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Transfer ayrıntısı v1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transfers/{{transferId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transfers",
+                "{{transferId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Transfer ayrıntısı v2 (saga adımlarıyla)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('REFUND_SENDER telafi adımı', () => pm.expect(pm.response.json().saga.steps.some(s => s.step === 'REFUND_SENDER' && s.compensation)).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/transfers/{{rolledBackId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "transfers",
+                "{{rolledBackId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Bildirimlerim",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications"
+              ]
+            }
+          }
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Otomatik token (user): önbellekte geçerli token yoksa giriş yapar.",
+              "const role = 'user';",
+              "const cached = pm.collectionVariables.get(role + 'Token');",
+              "const exp = Number(pm.collectionVariables.get(role + 'TokenExp') || 0);",
+              "if (cached && Date.now() < exp - 30000) {",
+              "  pm.collectionVariables.set('token', cached);",
+              "} else {",
+              "  pm.sendRequest({",
+              "    url: pm.collectionVariables.get('baseUrl') + '/api/v1/auth/login',",
+              "    method: 'POST',",
+              "    header: { 'content-type': 'application/json' },",
+              "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get(role + 'Email'), password: pm.collectionVariables.get(role + 'Password') }) },",
+              "  }, (err, res) => {",
+              "    if (err || res.code !== 200) throw new Error('otomatik giriş başarısız: ' + (err || res.code));",
+              "    const j = res.json();",
+              "    pm.collectionVariables.set(role + 'Token', j.accessToken);",
+              "    pm.collectionVariables.set(role + 'TokenExp', String(Date.now() + j.expiresIn * 1000));",
+              "    pm.collectionVariables.set('token', j.accessToken);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Yetki kontrolleri",
+      "description": "Token yoksa 401, USER admin ucuna giderse 403. İç uçlar gateway üzerinden hiç görünmez.",
+      "item": [
+        {
+          "name": "Token yok → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('RFC 7807 problem+json', () => { pm.expect(pm.response.headers.get('content-type')).to.include('problem+json'); pm.expect(pm.response.json()).to.have.property('code'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/wallets/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "wallets",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "USER → admin ucu 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                  "pm.test('RFC 7807 problem+json', () => { pm.expect(pm.response.headers.get('content-type')).to.include('problem+json'); pm.expect(pm.response.json()).to.have.property('code'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "transfers"
+              ]
+            }
+          }
+        },
+        {
+          "name": "İç uç dışarı kapalı → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/internal/wallets/by-account/CZ10000002",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "internal",
+                "wallets",
+                "by-account",
+                "CZ10000002"
+              ]
+            }
+          }
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Otomatik token (user): önbellekte geçerli token yoksa giriş yapar.",
+              "const role = 'user';",
+              "const cached = pm.collectionVariables.get(role + 'Token');",
+              "const exp = Number(pm.collectionVariables.get(role + 'TokenExp') || 0);",
+              "if (cached && Date.now() < exp - 30000) {",
+              "  pm.collectionVariables.set('token', cached);",
+              "} else {",
+              "  pm.sendRequest({",
+              "    url: pm.collectionVariables.get('baseUrl') + '/api/v1/auth/login',",
+              "    method: 'POST',",
+              "    header: { 'content-type': 'application/json' },",
+              "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get(role + 'Email'), password: pm.collectionVariables.get(role + 'Password') }) },",
+              "  }, (err, res) => {",
+              "    if (err || res.code !== 200) throw new Error('otomatik giriş başarısız: ' + (err || res.code));",
+              "    const j = res.json();",
+              "    pm.collectionVariables.set(role + 'Token', j.accessToken);",
+              "    pm.collectionVariables.set(role + 'TokenExp', String(Date.now() + j.expiresIn * 1000));",
+              "    pm.collectionVariables.set('token', j.accessToken);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Admin: cüzdan ve defter",
+      "description": "ADMIN rolü. Para yükleme idempotent; defter doğrulama çift taraflı kaydın tutarlılığını denetler.",
+      "item": [
+        {
+          "name": "Kullanıcılar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users?limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cüzdanlar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/wallets?limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "wallets"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Para yükle (idempotent)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('bakiye döner', () => pm.expect(pm.response.json().balance.amountMinor).to.be.a('number'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/wallets/10000000-0000-4000-8000-000000000002/deposit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "wallets",
+                "10000000-0000-4000-8000-000000000002",
+                "deposit"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amountMinor\": 100\n}"
+            }
+          }
+        },
+        {
+          "name": "Cüzdan durumunu değiştir (Zeynep: CLOSED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('CLOSED', () => pm.expect(pm.response.json().status).to.eql('CLOSED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/wallets/10000000-0000-4000-8000-000000000004/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "wallets",
+                "10000000-0000-4000-8000-000000000004",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CLOSED\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Defteri doğrula",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const j = pm.response.json(); pm.test('defter dengeli ve bakiyelerle uyumlu', () => pm.expect(j.ok).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/ledger/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "ledger",
+                "verify"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Defter kayıtları (transfere göre)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('borç ve alacak satırlarının toplamı 0', () => pm.expect(pm.response.json().items.reduce((s, e) => s + e.amountMinor, 0)).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/ledger/entries?transferId={{transferId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "ledger",
+                "entries"
+              ],
+              "query": [
+                {
+                  "key": "transferId",
+                  "value": "{{transferId}}"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Otomatik token (admin): önbellekte geçerli token yoksa giriş yapar.",
+              "const role = 'admin';",
+              "const cached = pm.collectionVariables.get(role + 'Token');",
+              "const exp = Number(pm.collectionVariables.get(role + 'TokenExp') || 0);",
+              "if (cached && Date.now() < exp - 30000) {",
+              "  pm.collectionVariables.set('token', cached);",
+              "} else {",
+              "  pm.sendRequest({",
+              "    url: pm.collectionVariables.get('baseUrl') + '/api/v1/auth/login',",
+              "    method: 'POST',",
+              "    header: { 'content-type': 'application/json' },",
+              "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get(role + 'Email'), password: pm.collectionVariables.get(role + 'Password') }) },",
+              "  }, (err, res) => {",
+              "    if (err || res.code !== 200) throw new Error('otomatik giriş başarısız: ' + (err || res.code));",
+              "    const j = res.json();",
+              "    pm.collectionVariables.set(role + 'Token', j.accessToken);",
+              "    pm.collectionVariables.set(role + 'TokenExp', String(Date.now() + j.expiresIn * 1000));",
+              "    pm.collectionVariables.set('token', j.accessToken);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Admin: transfer, hata enjeksiyonu, bütünlük",
+      "description": "Canlı demoda hata enjeksiyonu ile telafi gösterilir; bütünlük testi binlerce transferi rastgele hatalarla koşup değişmezleri denetler.",
+      "item": [
+        {
+          "name": "Tüm transferler",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/transfers?limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "transfers"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Hata enjeksiyonu: oku",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/fault-injection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "fault-injection"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Hata enjeksiyonu: kapat",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/fault-injection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "fault-injection"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"step\": \"NONE\",\n  \"mode\": \"ONCE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Bütünlük testi başlat (küçük)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 202 / 409', () => pm.expect(pm.response.code).to.be.oneOf([202, 409]));",
+                  "if (pm.response.code === 202) pm.collectionVariables.set('integrityId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "content-type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/integrity-tests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "integrity-tests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"count\": 50,\n  \"concurrency\": 8,\n  \"faultProbability\": 0.2\n}"
+            }
+          }
+        },
+        {
+          "name": "Bütünlük testi durumu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('aşama bilgisi', () => pm.expect(pm.response.json().phase).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/integrity-tests/{{integrityId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "integrity-tests",
+                "{{integrityId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Bütünlük testi koşuları",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/integrity-tests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "integrity-tests"
+              ]
+            }
+          }
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Otomatik token (admin): önbellekte geçerli token yoksa giriş yapar.",
+              "const role = 'admin';",
+              "const cached = pm.collectionVariables.get(role + 'Token');",
+              "const exp = Number(pm.collectionVariables.get(role + 'TokenExp') || 0);",
+              "if (cached && Date.now() < exp - 30000) {",
+              "  pm.collectionVariables.set('token', cached);",
+              "} else {",
+              "  pm.sendRequest({",
+              "    url: pm.collectionVariables.get('baseUrl') + '/api/v1/auth/login',",
+              "    method: 'POST',",
+              "    header: { 'content-type': 'application/json' },",
+              "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get(role + 'Email'), password: pm.collectionVariables.get(role + 'Password') }) },",
+              "  }, (err, res) => {",
+              "    if (err || res.code !== 200) throw new Error('otomatik giriş başarısız: ' + (err || res.code));",
+              "    const j = res.json();",
+              "    pm.collectionVariables.set(role + 'Token', j.accessToken);",
+              "    pm.collectionVariables.set(role + 'TokenExp', String(Date.now() + j.expiresIn * 1000));",
+              "    pm.collectionVariables.set('token', j.accessToken);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Admin: gözlemlenebilirlik",
+      "description": "Merkezi loglar, olaylar ve korelasyon ID ile uçtan uca iz.",
+      "item": [
+        {
+          "name": "Olaylar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/events?limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Loglar (servise göre)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/logs?service=transfer-service&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "logs"
+              ],
+              "query": [
+                {
+                  "key": "service",
+                  "value": "transfer-service"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "İz: korelasyon ID ile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('birden fazla servis aynı ID ile log yazmış', () => { const j = pm.response.json(); const s = new Set((j.logs || []).map(l => l.service)); pm.expect(s.size).to.be.above(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/traces/{{cid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "traces",
+                "{{cid}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "İstatistikler",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));",
+                  "pm.test('durum 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "stats"
+              ]
+            }
+          }
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Otomatik token (admin): önbellekte geçerli token yoksa giriş yapar.",
+              "const role = 'admin';",
+              "const cached = pm.collectionVariables.get(role + 'Token');",
+              "const exp = Number(pm.collectionVariables.get(role + 'TokenExp') || 0);",
+              "if (cached && Date.now() < exp - 30000) {",
+              "  pm.collectionVariables.set('token', cached);",
+              "} else {",
+              "  pm.sendRequest({",
+              "    url: pm.collectionVariables.get('baseUrl') + '/api/v1/auth/login',",
+              "    method: 'POST',",
+              "    header: { 'content-type': 'application/json' },",
+              "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get(role + 'Email'), password: pm.collectionVariables.get(role + 'Password') }) },",
+              "  }, (err, res) => {",
+              "    if (err || res.code !== 200) throw new Error('otomatik giriş başarısız: ' + (err || res.code));",
+              "    const j = res.json();",
+              "    pm.collectionVariables.set(role + 'Token', j.accessToken);",
+              "    pm.collectionVariables.set(role + 'TokenExp', String(Date.now() + j.expiresIn * 1000));",
+              "    pm.collectionVariables.set('token', j.accessToken);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Canlı akış (SSE)",
+      "description": "Server-Sent Events: bağlantı açık kalır. Postman'de elle açılır; newman koşusuna dahil edilmez.",
+      "item": [
+        {
+          "name": "Saga olay akışı",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correlation-id döner', () => pm.expect(pm.response.headers.get('x-correlation-id')).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/stream",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "stream"
+              ]
+            }
+          }
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Otomatik token (admin): önbellekte geçerli token yoksa giriş yapar.",
+              "const role = 'admin';",
+              "const cached = pm.collectionVariables.get(role + 'Token');",
+              "const exp = Number(pm.collectionVariables.get(role + 'TokenExp') || 0);",
+              "if (cached && Date.now() < exp - 30000) {",
+              "  pm.collectionVariables.set('token', cached);",
+              "} else {",
+              "  pm.sendRequest({",
+              "    url: pm.collectionVariables.get('baseUrl') + '/api/v1/auth/login',",
+              "    method: 'POST',",
+              "    header: { 'content-type': 'application/json' },",
+              "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get(role + 'Email'), password: pm.collectionVariables.get(role + 'Password') }) },",
+              "  }, (err, res) => {",
+              "    if (err || res.code !== 200) throw new Error('otomatik giriş başarısız: ' + (err || res.code));",
+              "    const j = res.json();",
+              "    pm.collectionVariables.set(role + 'Token', j.accessToken);",
+              "    pm.collectionVariables.set(role + 'TokenExp', String(Date.now() + j.expiresIn * 1000));",
+              "    pm.collectionVariables.set('token', j.accessToken);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

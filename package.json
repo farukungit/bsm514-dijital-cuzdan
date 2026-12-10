@@ -13,7 +13,9 @@
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "gen:types": "node scripts/gen-types.mjs",
-    "lint:openapi": "npx --yes @redocly/cli@1 lint openapi/auth.yaml openapi/wallet.yaml openapi/transfer.yaml openapi/audit.yaml openapi/gateway.yaml"
+    "lint:openapi": "npx --yes @redocly/cli@1 lint openapi/auth.yaml openapi/wallet.yaml openapi/transfer.yaml openapi/audit.yaml openapi/gateway.yaml",
+    "test:postman": "bash scripts/postman-run.sh",
+    "gen:postman": "node scripts/gen-postman.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
