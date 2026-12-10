@@ -104,6 +104,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/integrity-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listIntegrityTests"];
+        put?: never;
+        /**
+         * Bütünlük testi: N adet rastgele, eşzamanlı transferi gerçek saga ile koşar; adımları rastgele
+         *     bozar (önce-hata ve "yapıldı ama yanıt kayboldu" hatası). Bitince değişmezleri denetler:
+         *     toplam para korunur, negatif bakiye yok, defter dengeli, tamamlanan her transfer çift taraflı,
+         *     telafi edilen her transferin net etkisi sıfır. Asenkron çalışır; ilerleme GET ile izlenir.
+         */
+        post: operations["startIntegrityTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/integrity-tests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getIntegrityTest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -193,6 +231,56 @@ export interface components {
                 self: string;
                 events?: string;
             };
+        };
+        IntegrityCheck: {
+            /** @enum {string} */
+            id: "ALL_TERMINAL" | "MONEY_CONSERVED" | "NO_NEGATIVE_BALANCE" | "LEDGER_BALANCED" | "TRANSIT_EMPTY" | "COMPLETED_DOUBLE_SIDED" | "COMPENSATED_NET_ZERO" | "FAILED_NO_MOVEMENT";
+            title: string;
+            ok: boolean;
+            detail: string;
+            sampleTransferIds?: string[];
+        };
+        IntegrityRun: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "RUNNING" | "PASSED" | "FAILED" | "ERROR";
+            /** @enum {string} */
+            phase?: "PREPARING" | "RUNNING" | "SETTLING" | "VERIFYING" | "DONE";
+            params: {
+                count: number;
+                concurrency: number;
+                faultProbability: number;
+            };
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            durationMs?: number;
+            progress: {
+                total: number;
+                finished: number;
+                completed: number;
+                rolledBack: number;
+                failed: number;
+            };
+            stats?: {
+                /** @description Adım yapılmadan enjekte edilen hata sayısı */
+                faultsBefore?: number;
+                /** @description Adım yapıldı ama yanıt kayboldu (idempotent yeniden deneme gerektirir) */
+                responsesLost?: number;
+                retries?: number;
+                compensations?: number;
+                throughputPerSec?: number;
+            };
+            totals?: {
+                walletsBeforeMinor?: number;
+                walletsAfterMinor?: number;
+                ledgerSumMinor?: number;
+                transitMinor?: number;
+            };
+            checks: components["schemas"]["IntegrityCheck"][];
+            error?: string;
         };
         /** @description RFC 7807 (application/problem+json) hata modeli. */
         Problem: {
@@ -505,6 +593,87 @@ export interface operations {
                     "application/json": components["schemas"]["FaultInjection"];
                 };
             };
+        };
+    };
+    listIntegrityTests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Son 20 koşu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["IntegrityRun"][];
+                    };
+                };
+            };
+        };
+    };
+    startIntegrityTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @default 1000 */
+                    count?: number;
+                    /** @default 16 */
+                    concurrency?: number;
+                    /**
+                     * @description Her saga adımının bozulma olasılığı
+                     * @default 0.15
+                     */
+                    faultProbability?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Test başladı */
+            202: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrityRun"];
+                };
+            };
+            409: components["responses"]["Problem"];
+        };
+    };
+    getIntegrityTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Koşu durumu / raporu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrityRun"];
+                };
+            };
+            404: components["responses"]["Problem"];
         };
     };
 }

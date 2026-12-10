@@ -49,6 +49,9 @@ export interface TransferRecord {
   failureCode: string | null;
   failureMessage: string | null;
   correlationId: string | null;
+  /** Bütünlük testi koşusuna aitse dolu: adım gecikmesi yok, hata enjeksiyonu kayda özel. */
+  testRunId: string | null;
+  chaosProbability: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -58,15 +61,24 @@ export interface Failure {
   message: string;
 }
 
+/**
+ * BEFORE: adım hiç yapılmadan kesin hata (ör. servis reddetti).
+ * AFTER : adım karşı tarafta YAPILDI ama yanıt kayboldu (zaman aşımı). Sonucu belirsiz en zor durum;
+ *         yeniden deneme idempotency anahtarı sayesinde güvenli olmalı.
+ */
+export type FaultKind = 'NONE' | 'BEFORE' | 'AFTER';
+
 export interface SagaStore {
   get(id: string): Promise<TransferRecord | null>;
   /** Koşullu geçiş: yalnız t.status hâlâ geçerliyse uygular (yarış koruması). Kaybedilirse null. */
   transition(t: TransferRecord, to: TransferStatus, failure?: Failure): Promise<TransferRecord | null>;
+  /** Bu adımın kalıcı geçmişteki deneme sayısı (önceki turlar ve çökme öncesi dahil). */
+  priorAttempts(transferId: string, step: StepName): Promise<number>;
   startStep(t: TransferRecord, step: StepName, compensation: boolean): Promise<{ stepId: number; attempt: number }>;
   finishStep(t: TransferRecord, stepId: number, step: StepName, attempt: number, ok: boolean, compensation: boolean, detail?: string): Promise<void>;
   senderStats(t: TransferRecord): Promise<{ recentCount1m: number; dailyTotalMinor: number }>;
-  /** Hata enjeksiyonu: bu adım bozulacak mı? ONCE modunda tüketilir. */
-  consumeFault(step: FaultStep): Promise<boolean>;
+  /** Hata enjeksiyonu: bu adım bozulacak mı, nasıl? ONCE modunda tüketilir. */
+  consumeFault(t: TransferRecord, step: FaultStep): Promise<FaultKind>;
 }
 
 export interface FraudDecision {
@@ -94,6 +106,8 @@ export interface SagaPorts {
     dailyTotalMinor: number;
   }): Promise<FraudDecision>;
   walletOp(op: WalletOp): Promise<void>;
+  /** Uzlaştırma: bu idempotency anahtarıyla bir cüzdan işlemi uygulanmış mı? */
+  walletOpApplied(idempotencyKey: string): Promise<boolean>;
 }
 
 /** Hata kesin mi (iş kuralı reddi: tekrar denemek anlamsız) yoksa geçici mi (ağ/5xx: tekrar dene)? */
@@ -110,10 +124,21 @@ export class StepError extends Error {
 export function classify(err: unknown): StepError {
   if (err instanceof StepError) return err;
   const e = err as { status?: number; code?: string; message?: string; problem?: { code?: string; detail?: string } };
+  const code = e.problem?.code ?? e.code;
+  // İyimser kilit çakışması 409 olsa da geçicidir: yeniden denemek doğru davranış.
+  if (code === 'CONCURRENT_MODIFICATION') return new StepError(code, e.problem?.detail ?? 'eşzamanlı güncelleme', false);
   if (typeof e.status === 'number' && e.status >= 400 && e.status < 500) {
     return new StepError(e.problem?.code ?? e.code ?? 'REJECTED', e.problem?.detail ?? e.message ?? 'reddedildi', true);
   }
   return new StepError(e.problem?.code ?? e.code ?? 'TRANSIENT_ERROR', e.problem?.detail ?? e.message ?? 'geçici hata', false);
+}
+
+interface StepOptions {
+  compensation?: boolean;
+  /** Kesin hatada da yeniden dene (telafi adımları vazgeçilemez). */
+  retryAll?: boolean;
+  /** Yan etkili adımlar için uzlaştırma sorgusu: işlem karşı tarafta uygulanmış mı? */
+  applied?: () => Promise<boolean>;
 }
 
 export interface OrchestratorOptions {
@@ -180,18 +205,26 @@ export class SagaOrchestrator {
     return t;
   }
 
-  private delay(): Promise<void> {
-    return this.opts.stepDelayMs > 0 ? new Promise((r) => setTimeout(r, this.opts.stepDelayMs)) : Promise.resolve();
+  private delay(t: TransferRecord): Promise<void> {
+    return this.opts.stepDelayMs > 0 && !t.testRunId ? new Promise((r) => setTimeout(r, this.opts.stepDelayMs)) : Promise.resolve();
   }
 
   /**
    * Bir adımı yürütür: STARTED kaydı → iş → SUCCEEDED/FAILED kaydı. Geçici hatada üstel geri çekilmeyle
    * yeniden dener. Kesin hata ya da denemeler biterse StepError fırlatır.
+   *
+   * BELİRSİZLİK VE UZLAŞTIRMA: bir deneme zaman aşımıyla bittiyse işlem karşı tarafta yapılmış olabilir.
+   * Sonra gelen kesin bir ret "hiçbir şey olmadı" anlamına GELMEZ. Bu durumda telafi kararından önce
+   * karşı tarafa idempotency anahtarıyla "bu işlem uygulandı mı?" diye sorulur (query-before-compensate).
+   * Belirsizlik bellekte değil kalıcı adım geçmişinde aranır: servis çökse ya da kurtarma döngüsü adımı
+   * sonraki bir turda sürdürse de kaybolmaz. (Bütünlük testi bu iki hatayı da yakaladı.)
    */
-  private async step<T>(t: TransferRecord, name: StepName, work: () => Promise<T>, compensation = false, retryAll = false): Promise<T> {
+  private async step<T>(t: TransferRecord, name: StepName, work: () => Promise<T>, o: StepOptions = {}): Promise<T> {
+    const { compensation = false, retryAll = false, applied } = o;
     let lastErr: StepError | null = null;
+    let uncertain = applied ? (await this.store.priorAttempts(t.id, name)) > 0 : false;
     for (let i = 0; i < (retryAll ? this.opts.maxAttempts + 1 : this.opts.maxAttempts); i++) {
-      await this.delay();
+      await this.delay(t);
       const { stepId, attempt } = await this.store.startStep(t, name, compensation);
       try {
         const result = await work();
@@ -199,6 +232,18 @@ export class SagaOrchestrator {
         return result;
       } catch (err) {
         lastErr = classify(err);
+        if (lastErr.definitive && uncertain && applied) {
+          try {
+            if (await applied()) {
+              await this.store.finishStep(t, stepId, name, attempt, true, compensation, 'Uzlaştırma: işlem önceki denemede zaten uygulanmış');
+              this.log.info({ transferId: t.id, step: name, attempt }, 'uzlaştırma: belirsiz adım aslında uygulanmış, başarılı sayıldı');
+              return undefined as T;
+            }
+          } catch (rerr) {
+            lastErr = new StepError('RECONCILE_FAILED', `Uzlaştırma sorgusu başarısız: ${classify(rerr).message}`, false);
+          }
+        }
+        if (!lastErr.definitive) uncertain = true;
         await this.store.finishStep(t, stepId, name, attempt, false, compensation, `${lastErr.code}: ${lastErr.message}`);
         this.log.warn({ transferId: t.id, step: name, attempt, code: lastErr.code, definitive: lastErr.definitive }, 'saga adımı başarısız');
         if (lastErr.definitive && !retryAll) throw lastErr;
@@ -208,10 +253,13 @@ export class SagaOrchestrator {
     throw lastErr ?? new StepError('UNKNOWN', 'bilinmeyen hata', false);
   }
 
-  private async injectFault(step: FaultStep, message: string): Promise<void> {
-    if (await this.store.consumeFault(step)) {
-      throw new StepError('FAULT_INJECTED', `Hata enjeksiyonu: ${message}`, true);
-    }
+  /** İşi hata enjeksiyonu altında yürütür (BEFORE: hiç yapma; AFTER: yap ama yanıtı "kaybet"). */
+  private async faulty<T>(t: TransferRecord, step: FaultStep, message: string, work: () => Promise<T>): Promise<T> {
+    const kind = await this.store.consumeFault(t, step);
+    if (kind === 'BEFORE') throw new StepError('FAULT_INJECTED', `Hata enjeksiyonu: ${message}`, true);
+    const result = await work();
+    if (kind === 'AFTER') throw new StepError('RESPONSE_LOST', 'Hata enjeksiyonu: işlem yapıldı ama yanıt kayboldu (zaman aşımı)', false);
+    return result;
   }
 
   private async fraudAndDebit(t: TransferRecord): Promise<TransferRecord | null> {
@@ -219,7 +267,7 @@ export class SagaOrchestrator {
     let decision: FraudDecision;
     try {
       decision = await this.step(t, 'FRAUD_CHECK', async () => {
-        await this.injectFault('FRAUD_CHECK', 'fraud fonksiyonu zaman aşımı');
+        if ((await this.store.consumeFault(t, 'FRAUD_CHECK')) !== 'NONE') throw new StepError('FAULT_INJECTED', 'Hata enjeksiyonu: fraud fonksiyonu zaman aşımı', true);
         const stats = await this.store.senderStats(t);
         const d = await this.ports.fraudCheck({
           transferId: t.id,
@@ -241,10 +289,12 @@ export class SagaOrchestrator {
 
     // Adım 2: göndericiden düş. Kesin hata (yetersiz bakiye, kapalı hesap) → FAILED; henüz para hareket etmedi.
     try {
-      await this.step(t, 'DEBIT_SENDER', async () => {
-        await this.injectFault('DEBIT_SENDER', 'cüzdan servisi borçlandırmayı reddetti');
-        await this.ports.walletOp({ walletId: t.senderWalletId, type: 'DEBIT', amountMinor: t.amountMinor, idempotencyKey: `${t.id}:debit`, transferId: t.id });
-      });
+      await this.step(t, 'DEBIT_SENDER', () =>
+        this.faulty(t, 'DEBIT_SENDER', 'cüzdan servisi borçlandırmayı reddetti', () =>
+          this.ports.walletOp({ walletId: t.senderWalletId, type: 'DEBIT', amountMinor: t.amountMinor, idempotencyKey: `${t.id}:debit`, transferId: t.id }),
+        ),
+        { applied: () => this.ports.walletOpApplied(`${t.id}:debit`) },
+      );
     } catch (err) {
       const e = classify(err);
       if (e.definitive) return this.store.transition(t, 'FAILED', { code: e.code, message: e.message });
@@ -256,14 +306,24 @@ export class SagaOrchestrator {
   }
 
   private async credit(t: TransferRecord): Promise<TransferRecord | null> {
-    // Adım 3: alıcıya ekle. Başarısız olursa para göndericiden çıkmış durumda → TELAFİ zorunlu.
+    // Adım 3: alıcıya ekle. Para göndericiden çıkmış durumda.
+    //  - KESİN red (alıcı kapalı vb.): alacak yazılmadığı kesin → TELAFİ (göndericiye iade).
+    //  - GEÇİCİ hata (zaman aşımı, 5xx): alacak yazılmış OLABİLİR. Burada telafiye geçmek, alacak
+    //    yazıldıysa parayı iki kez var eder (alıcıda + iade). Bu yüzden İLERİ KURTARMA: transfer
+    //    DEBITED'da kalır, kurtarma döngüsü aynı idempotency anahtarıyla alacağı yeniden dener.
     try {
-      await this.step(t, 'CREDIT_RECEIVER', async () => {
-        await this.injectFault('CREDIT_RECEIVER', 'alıcı cüzdana yazılamadı');
-        await this.ports.walletOp({ walletId: t.receiverWalletId, type: 'CREDIT', amountMinor: t.amountMinor, idempotencyKey: `${t.id}:credit`, transferId: t.id });
-      });
+      await this.step(t, 'CREDIT_RECEIVER', () =>
+        this.faulty(t, 'CREDIT_RECEIVER', 'alıcı cüzdana yazılamadı', () =>
+          this.ports.walletOp({ walletId: t.receiverWalletId, type: 'CREDIT', amountMinor: t.amountMinor, idempotencyKey: `${t.id}:credit`, transferId: t.id }),
+        ),
+        { applied: () => this.ports.walletOpApplied(`${t.id}:credit`) },
+      );
     } catch (err) {
       const e = classify(err);
+      if (!e.definitive) {
+        this.log.warn({ transferId: t.id, code: e.code }, 'alacak sonucu belirsiz → ileri kurtarma (DEBITED, yeniden denenecek)');
+        return t;
+      }
       this.log.warn({ transferId: t.id, code: e.code }, 'alacak adımı başarısız → telafi başlıyor');
       return this.store.transition(t, 'COMPENSATING', { code: e.code, message: e.message });
     }
@@ -282,18 +342,18 @@ export class SagaOrchestrator {
       await this.step(
         t,
         'REFUND_SENDER',
-        async () => {
-          await this.injectFault('REFUND_SENDER', 'iade işlemi geçici olarak başarısız');
-          try {
-            await this.ports.walletOp({ walletId: t.senderWalletId, type: 'REFUND', amountMinor: t.amountMinor, idempotencyKey: `${t.id}:refund`, transferId: t.id });
-          } catch (err) {
-            // Borç hiç yazılmamışsa iade edilecek bir şey yoktur: telafi tamamlanmış sayılır.
-            if (classify(err).code === 'REFUND_EXCEEDS_DEBIT') return;
-            throw err;
-          }
-        },
-        true,
-        true,
+        () =>
+          this.faulty(t, 'REFUND_SENDER', 'iade işlemi geçici olarak başarısız', async () => {
+            try {
+              await this.ports.walletOp({ walletId: t.senderWalletId, type: 'REFUND', amountMinor: t.amountMinor, idempotencyKey: `${t.id}:refund`, transferId: t.id });
+            } catch (err) {
+              // Borç hiç yazılmamışsa iade edilecek bir şey yoktur: telafi tamamlanmış sayılır.
+              // (Wallet bu durumda transferi iptal olarak işaretler; yolda kalmış borç artık yazılamaz.)
+              if (classify(err).code === 'REFUND_EXCEEDS_DEBIT') return;
+              throw err;
+            }
+          }),
+        { compensation: true, retryAll: true, applied: () => this.ports.walletOpApplied(`${t.id}:refund`) },
       );
     } catch {
       return t; // ilerleme yok → kurtarma döngüsü

@@ -24,6 +24,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { SagaOrchestrator, TERMINAL, type TransferRecord } from './saga.js';
 import { PgSagaStore, fromRow, eventBase, type StepRow, type TransferRow } from './store.js';
 import { createPorts } from './ports.js';
+import { IntegrityRunner, type IntegrityParams } from './integrity.js';
 import type { components } from './generated/api.js';
 
 type TransferV1 = components['schemas']['TransferV1'];
@@ -109,7 +110,7 @@ async function main() {
   rt.onShutdown.unshift(() => relay.stop());
 
   const store = new PgSagaStore(pool, relay);
-  const { ports, wallets, rethrow, breakers } = createPorts(log, {
+  const { ports, wallets, rethrow, breakers, bulkheads } = createPorts(log, {
     walletUrl: requiredEnv('WALLET_URL'),
     fraudUrl: requiredEnv('FRAUD_URL'),
     timeoutMs: Number(process.env.CALL_TIMEOUT_MS ?? 3000),
@@ -316,7 +317,29 @@ async function main() {
     },
   });
 
-  app.get('/internal/breakers', async () => breakers.map((b) => b.status));
+  // ---------- Bütünlük testi ----------
+  const integrity = new IntegrityRunner(pool, saga, log, requiredEnv('WALLET_URL'));
+  await integrity.recoverOnStartup();
+  spec.route(app, 'startIntegrityTest', {
+    preHandler: admin,
+    handler: async (req, reply) => {
+      const b = (req.body ?? {}) as Partial<IntegrityParams>;
+      const run = await integrity.start({ count: b.count ?? 1000, concurrency: b.concurrency ?? 16, faultProbability: b.faultProbability ?? 0.15 });
+      reply.header('location', `/api/v1/admin/integrity-tests/${run.id}`);
+      return reply.status(202).send(run);
+    },
+  });
+  spec.route(app, 'listIntegrityTests', { preHandler: admin, handler: async () => ({ items: await integrity.list() }) });
+  spec.route(app, 'getIntegrityTest', {
+    preHandler: admin,
+    handler: async (req) => {
+      const run = await integrity.get((req.params as { id: string }).id);
+      if (!run) throw Errors.notFound('INTEGRITY_TEST_NOT_FOUND', 'Bütünlük testi bulunamadı');
+      return run;
+    },
+  });
+
+  app.get('/internal/breakers', async () => ({ breakers: breakers.map((b) => b.status), bulkheads: bulkheads.map((b) => b.status) }));
 
   const missing = spec.unbound();
   if (missing.length) throw new Error(`Spec'te olup kodda olmayan operasyonlar: ${missing.join(', ')}`);

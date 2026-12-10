@@ -1,5 +1,5 @@
 import { enqueueEvent, withTx, type Pool, type PoolClient, type OutboxRelay } from '@cuzdan/common';
-import { TRANSITIONS, type Failure, type FaultStep, type SagaStore, type StepName, type TransferRecord, type TransferStatus } from './saga.js';
+import { TRANSITIONS, type Failure, type FaultKind, type FaultStep, type SagaStore, type StepName, type TransferRecord, type TransferStatus } from './saga.js';
 
 export interface TransferRow {
   id: string;
@@ -17,6 +17,8 @@ export interface TransferRow {
   failure_code: string | null;
   failure_message: string | null;
   correlation_id: string | null;
+  test_run_id: string | null;
+  chaos_probability: number | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -49,6 +51,8 @@ export const fromRow = (r: TransferRow): TransferRecord => ({
   failureCode: r.failure_code,
   failureMessage: r.failure_message,
   correlationId: r.correlation_id,
+  testRunId: r.test_run_id,
+  chaosProbability: r.chaos_probability,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -63,6 +67,7 @@ export const eventBase = (t: TransferRecord) => ({
   fromAccountNo: t.fromAccountNo,
   toAccountNo: t.toAccountNo,
   amountMinor: t.amountMinor,
+  ...(t.testRunId ? { testRunId: t.testRunId } : {}),
 });
 
 /**
@@ -106,6 +111,11 @@ export class PgSagaStore implements SagaStore {
     return row;
   }
 
+  async priorAttempts(transferId: string, step: StepName): Promise<number> {
+    const { rows } = await this.pool.query<{ n: number }>('SELECT count(*)::int AS n FROM saga_steps WHERE transfer_id = $1 AND step = $2', [transferId, step]);
+    return rows[0].n;
+  }
+
   async startStep(t: TransferRecord, step: StepName, compensation: boolean): Promise<{ stepId: number; attempt: number }> {
     const res = await withTx(this.pool, async (c) => {
       const prev = await c.query<{ n: number }>("SELECT count(*)::int AS n FROM saga_steps WHERE transfer_id = $1 AND step = $2 AND status <> 'STARTED'", [t.id, step]);
@@ -137,17 +147,29 @@ export class PgSagaStore implements SagaStore {
   }
 
   async senderStats(t: TransferRecord): Promise<{ recentCount1m: number; dailyTotalMinor: number }> {
+    // Sentetik yük testinde hız/günlük limit kuralları anlamsız (aynı hesaplar saniyede onlarca transfer yapar);
+    // fraud fonksiyonu yine çağrılır, tutar kuralları geçerlidir. Test transferleri gerçek kullanıcı istatistiğine karışmaz.
+    if (t.testRunId) return { recentCount1m: 0, dailyTotalMinor: 0 };
     const { rows } = await this.pool.query<{ recent: number; daily: number }>(
       `SELECT count(*) FILTER (WHERE created_at > now() - interval '1 minute')::int AS recent,
               coalesce(sum(amount_minor) FILTER (WHERE created_at > date_trunc('day', now()) AND status NOT IN ('FAILED','ROLLED_BACK')), 0)::bigint AS daily
-         FROM transfers WHERE sender_user_id = $1 AND id <> $2`,
+         FROM transfers WHERE sender_user_id = $1 AND id <> $2 AND test_run_id IS NULL`,
       [t.senderUserId, t.id],
     );
     return { recentCount1m: rows[0].recent, dailyTotalMinor: rows[0].daily };
   }
 
-  async consumeFault(step: FaultStep): Promise<boolean> {
-    // RANDOM: her adım "probability" olasılıkla bozulur (bütünlük testi). ONCE: ilk eşleşmede tüketilir.
+  async consumeFault(t: TransferRecord, step: FaultStep): Promise<FaultKind> {
+    // Bütünlük testi transferi: kayda özel olasılıkla, yarı yarıya "önce" ya da "sonra" hatası.
+    if (t.chaosProbability !== null) {
+      if (Math.random() >= t.chaosProbability) return 'NONE';
+      return Math.random() < 0.5 ? 'BEFORE' : 'AFTER';
+    }
+    return (await this.globalFault(step)) ? 'BEFORE' : 'NONE';
+  }
+
+  /** Yöneticinin ayarladığı hata: RANDOM her adımı olasılıkla bozar; ONCE ilk eşleşmede tüketilir. */
+  private async globalFault(step: FaultStep): Promise<boolean> {
     const { rows } = await this.pool.query<{ step: string; mode: string; probability: number }>('SELECT step, mode, probability FROM fault_injection WHERE id = 1');
     const f = rows[0];
     if (!f || f.step === 'NONE') return false;
