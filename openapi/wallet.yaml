@@ -99,6 +99,7 @@ paths:
   /v1/admin/wallets:
     get:
       operationId: adminListWallets
+      summary: Tüm cüzdanlar (ADMIN)
       tags: [admin]
       security:
         - bearerAuth: []
@@ -184,6 +185,7 @@ paths:
   /internal/wallets/by-user/{userId}:
     get:
       operationId: internalGetWalletByUser
+      summary: Kullanıcının cüzdanı (servisler arası)
       tags: [internal]
       security:
         - internalKey: []
@@ -206,6 +208,7 @@ paths:
   /internal/wallets/by-account/{accountNo}:
     get:
       operationId: internalGetWalletByAccount
+      summary: Hesap numarasından cüzdan (servisler arası)
       tags: [internal]
       security:
         - internalKey: []
@@ -409,6 +412,17 @@ paths:
                     items:
                       $ref: '#/components/schemas/WalletV2'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: auth-service'in RS256 ile imzaladığı erişim belirteci; gateway JWKS ile doğrular
+    internalKey:
+      type: apiKey
+      in: header
+      name: x-internal-key
+      description: Yalnız servisler arası çağrılar; gateway bu başlığı dışarıdan gelen isteklerden siler
   parameters:
     AccountNo:
       name: accountNo

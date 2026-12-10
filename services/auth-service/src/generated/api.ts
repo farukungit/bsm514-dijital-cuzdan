@@ -45,6 +45,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Oturumdaki kullanıcının bilgileri */
         get: operations["getMe"];
         put?: never;
         post?: never;
@@ -61,6 +62,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Kullanıcı listesi (ADMIN) */
         get: operations["listUsers"];
         put?: never;
         post?: never;

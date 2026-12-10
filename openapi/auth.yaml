@@ -15,6 +15,7 @@ paths:
   /v1/auth/register:
     post:
       operationId: register
+      security: []
       tags: [auth]
       summary: Yeni kullanıcı kaydı (USER rolü). Cüzdan, user.registered olayıyla asenkron açılır.
       requestBody:
@@ -37,6 +38,7 @@ paths:
   /v1/auth/login:
     post:
       operationId: login
+      security: []
       tags: [auth]
       summary: E-posta + parola ile giriş, access token döner.
       requestBody:
@@ -57,6 +59,7 @@ paths:
   /v1/auth/me:
     get:
       operationId: getMe
+      summary: Oturumdaki kullanıcının bilgileri
       tags: [auth]
       security:
         - bearerAuth: []
@@ -72,6 +75,7 @@ paths:
   /v1/admin/users:
     get:
       operationId: listUsers
+      summary: Kullanıcı listesi (ADMIN)
       tags: [admin]
       security:
         - bearerAuth: []
@@ -98,6 +102,7 @@ paths:
   /.well-known/jwks.json:
     get:
       operationId: getJwks
+      security: []
       tags: [system]
       summary: JWT doğrulama için açık anahtar kümesi (JWKS)
       responses:
@@ -115,6 +120,17 @@ paths:
                       type: object
                       additionalProperties: true
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: auth-service'in RS256 ile imzaladığı erişim belirteci; gateway JWKS ile doğrular
+    internalKey:
+      type: apiKey
+      in: header
+      name: x-internal-key
+      description: Yalnız servisler arası çağrılar; gateway bu başlığı dışarıdan gelen isteklerden siler
   schemas:
     RegisterRequest:
       type: object

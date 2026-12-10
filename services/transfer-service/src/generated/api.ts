@@ -11,10 +11,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @deprecated */
+        /**
+         * Transferlerim (v1)
+         * @deprecated
+         */
         get: operations["listTransfersV1"];
         put?: never;
-        /** @deprecated */
+        /**
+         * Transfer başlat (v1, ondalık tutar, kullanımdan kalkıyor)
+         * @deprecated
+         */
         post: operations["createTransferV1"];
         delete?: never;
         options?: never;
@@ -29,8 +35,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Transferlerim (v2, imleç tabanlı sayfalama) */
         get: operations["listTransfersV2"];
         put?: never;
+        /** Transfer başlat (v2, kuruş tutar, saga durumu ile) */
         post: operations["createTransferV2"];
         delete?: never;
         options?: never;
@@ -45,7 +53,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @deprecated */
+        /**
+         * Transfer ayrıntısı (v1)
+         * @deprecated
+         */
         get: operations["getTransferV1"];
         put?: never;
         post?: never;
@@ -62,6 +73,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Transfer ayrıntısı ve saga adımları (v2) */
         get: operations["getTransferV2"];
         put?: never;
         post?: never;
@@ -78,6 +90,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Tüm transferler (ADMIN) */
         get: operations["adminListTransfers"];
         put?: never;
         post?: never;
@@ -94,6 +107,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Hata enjeksiyonu ayarını oku (ADMIN) */
         get: operations["getFaultInjection"];
         /** Bir sonraki transferde (ONCE), her transferde (ALWAYS) ya da olasılıkla (RANDOM) seçilen saga adımını boz. */
         put: operations["setFaultInjection"];
@@ -111,6 +125,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Son bütünlük testi koşuları (ADMIN) */
         get: operations["listIntegrityTests"];
         put?: never;
         /**
@@ -133,6 +148,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Bütünlük testi koşusunun ilerlemesi ve raporu (ADMIN) */
         get: operations["getIntegrityTest"];
         put?: never;
         post?: never;

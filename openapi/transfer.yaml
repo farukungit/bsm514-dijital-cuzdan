@@ -16,6 +16,7 @@ paths:
   /v1/transfers:
     post:
       operationId: createTransferV1
+      summary: Transfer başlat (v1, ondalık tutar, kullanımdan kalkıyor)
       tags: [transfers]
       deprecated: true
       security:
@@ -50,6 +51,7 @@ paths:
           $ref: './common.yaml#/components/responses/Problem'
     get:
       operationId: listTransfersV1
+      summary: Transferlerim (v1)
       tags: [transfers]
       deprecated: true
       security:
@@ -75,6 +77,7 @@ paths:
   /v2/transfers:
     post:
       operationId: createTransferV2
+      summary: Transfer başlat (v2, kuruş tutar, saga durumu ile)
       tags: [transfers]
       security:
         - bearerAuth: []
@@ -108,6 +111,7 @@ paths:
           $ref: './common.yaml#/components/responses/Problem'
     get:
       operationId: listTransfersV2
+      summary: Transferlerim (v2, imleç tabanlı sayfalama)
       tags: [transfers]
       security:
         - bearerAuth: []
@@ -138,6 +142,7 @@ paths:
   /v1/transfers/{id}:
     get:
       operationId: getTransferV1
+      summary: Transfer ayrıntısı (v1)
       tags: [transfers]
       deprecated: true
       security:
@@ -156,6 +161,7 @@ paths:
   /v2/transfers/{id}:
     get:
       operationId: getTransferV2
+      summary: Transfer ayrıntısı ve saga adımları (v2)
       tags: [transfers]
       security:
         - bearerAuth: []
@@ -173,6 +179,7 @@ paths:
   /v1/admin/transfers:
     get:
       operationId: adminListTransfers
+      summary: Tüm transferler (ADMIN)
       tags: [admin]
       security:
         - bearerAuth: []
@@ -204,6 +211,7 @@ paths:
   /v1/admin/fault-injection:
     get:
       operationId: getFaultInjection
+      summary: Hata enjeksiyonu ayarını oku (ADMIN)
       tags: [admin]
       security:
         - bearerAuth: []
@@ -296,6 +304,7 @@ paths:
           $ref: './common.yaml#/components/responses/Problem'
     get:
       operationId: listIntegrityTests
+      summary: Son bütünlük testi koşuları (ADMIN)
       tags: [admin]
       security:
         - bearerAuth: []
@@ -315,6 +324,7 @@ paths:
   /v1/admin/integrity-tests/{id}:
     get:
       operationId: getIntegrityTest
+      summary: Bütünlük testi koşusunun ilerlemesi ve raporu (ADMIN)
       tags: [admin]
       security:
         - bearerAuth: []
@@ -335,6 +345,17 @@ paths:
         '404':
           $ref: './common.yaml#/components/responses/Problem'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: auth-service'in RS256 ile imzaladığı erişim belirteci; gateway JWKS ile doğrular
+    internalKey:
+      type: apiKey
+      in: header
+      name: x-internal-key
+      description: Yalnız servisler arası çağrılar; gateway bu başlığı dışarıdan gelen isteklerden siler
   schemas:
     TransferStatus:
       type: string

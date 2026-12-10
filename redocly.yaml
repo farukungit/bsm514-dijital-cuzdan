@@ -1,0 +1,5 @@
+extends:
+  - recommended
+rules:
+  # Ders projesi, kapalı kaynak: lisans alanı bilinçli olarak yok.
+  info-license: off

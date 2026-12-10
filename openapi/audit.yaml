@@ -38,6 +38,7 @@ paths:
   /v1/notifications:
     get:
       operationId: listNotifications
+      summary: Bildirimlerim
       tags: [notifications]
       security:
         - bearerAuth: []
@@ -59,6 +60,7 @@ paths:
   /v1/admin/events:
     get:
       operationId: adminListEvents
+      summary: Olay günlüğü (ADMIN)
       tags: [admin]
       security:
         - bearerAuth: []
@@ -86,6 +88,7 @@ paths:
   /v1/admin/logs:
     get:
       operationId: adminSearchLogs
+      summary: Merkezi log araması (ADMIN)
       tags: [admin]
       security:
         - bearerAuth: []
@@ -162,6 +165,7 @@ paths:
   /v1/admin/stats:
     get:
       operationId: adminStats
+      summary: Sistem özet istatistikleri (ADMIN)
       tags: [admin]
       responses:
         '200':
@@ -187,6 +191,17 @@ paths:
       security:
         - bearerAuth: []
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: auth-service'in RS256 ile imzaladığı erişim belirteci; gateway JWKS ile doğrular
+    internalKey:
+      type: apiKey
+      in: header
+      name: x-internal-key
+      description: Yalnız servisler arası çağrılar; gateway bu başlığı dışarıdan gelen isteklerden siler
   schemas:
     Notification:
       type: object

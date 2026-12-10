@@ -28,6 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Bildirimlerim */
         get: operations["listNotifications"];
         put?: never;
         post?: never;
@@ -44,6 +45,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Olay günlüğü (ADMIN) */
         get: operations["adminListEvents"];
         put?: never;
         post?: never;
@@ -60,6 +62,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Merkezi log araması (ADMIN) */
         get: operations["adminSearchLogs"];
         put?: never;
         post?: never;
@@ -93,6 +96,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Sistem özet istatistikleri (ADMIN) */
         get: operations["adminStats"];
         put?: never;
         post?: never;

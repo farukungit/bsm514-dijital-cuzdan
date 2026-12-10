@@ -82,6 +82,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Tüm cüzdanlar (ADMIN) */
         get: operations["adminListWallets"];
         put?: never;
         post?: never;
@@ -132,6 +133,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Kullanıcının cüzdanı (servisler arası) */
         get: operations["internalGetWalletByUser"];
         put?: never;
         post?: never;
@@ -148,6 +150,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Hesap numarasından cüzdan (servisler arası) */
         get: operations["internalGetWalletByAccount"];
         put?: never;
         post?: never;
