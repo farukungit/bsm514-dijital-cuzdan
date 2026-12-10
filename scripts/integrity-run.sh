@@ -27,6 +27,14 @@ api() {
 }
 
 TOKEN=$(api POST /v1/auth/login "{\"email\":\"${ADMIN_EMAIL:-admin@cuzdan.dev}\",\"password\":\"${ADMIN_PASSWORD:-Admin123!}\"}" | json j.accessToken)
+# Aynı anda tek test koşabilir (409 INTEGRITY_TEST_RUNNING). Önceden başlatılmış biri varsa (ör. newman
+# koleksiyonundaki kısa test) bitmesini bekle.
+for i in $(seq 1 120); do
+  RUNNING=$(api GET '/v1/admin/integrity-tests?limit=5' | json 'j.items.filter(x => x.status === "RUNNING").length')
+  [ "$RUNNING" = 0 ] && break
+  [ "$i" = 1 ] && echo "çalışan bir bütünlük testi var, bitmesi bekleniyor…"
+  sleep 2
+done
 RUN=$(api POST /v1/admin/integrity-tests "{\"count\":$COUNT,\"concurrency\":$CONC,\"faultProbability\":$P}")
 ID=$(echo "$RUN" | json j.id)
 echo "bütünlük testi $ID: $COUNT transfer, eşzamanlılık $CONC, hata olasılığı $P"
