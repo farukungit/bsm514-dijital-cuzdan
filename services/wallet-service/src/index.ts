@@ -242,6 +242,42 @@ async function main() {
     handler: async (req) => ({ items: await transferEffects(pool, (req.body as { transferIds: string[] }).transferIds) }),
   });
 
+  spec.route(app, 'internalGetOperation', {
+    preHandler: [requireInternalKey],
+    handler: async (req) => {
+      const { rows } = await pool.query<OperationRow>('SELECT * FROM wallet_operations WHERE idempotency_key = $1', [(req.params as { idempotencyKey: string }).idempotencyKey]);
+      if (!rows[0]) throw Errors.notFound('OPERATION_NOT_FOUND', 'Bu anahtarla uygulanmış işlem yok');
+      const r = rows[0];
+      return { operationId: r.id, walletId: r.wallet_id, type: r.type, amountMinor: r.amount_minor, balanceAfterMinor: r.balance_after_minor, replayed: true };
+    },
+  });
+
+  spec.route(app, 'internalVerifyLedger', { preHandler: [requireInternalKey], handler: async () => verifyLedger(pool) });
+
+  // Bütünlük testi hesapları: sabit kimlikli, idempotent hazırlık (tekrar çağrı yeni para yaratmaz).
+  spec.route(app, 'internalEnsureTestWallets', {
+    preHandler: [requireInternalKey],
+    handler: async (req) => {
+      const { count } = req.body as { count: number };
+      const out: WalletRow[] = [];
+      for (let i = 1; i <= count; i++) {
+        const nn = String(i).padStart(2, '0');
+        const walletId = `7e57a11e-0000-4000-8000-0000000000${nn}`;
+        await pool.query(
+          `INSERT INTO wallets (id, user_id, account_no, owner_name, status, is_test)
+           VALUES ($1,$2,$3,$4,$5,true) ON CONFLICT (id) DO NOTHING`,
+          [walletId, `7e570000-0000-4000-8000-0000000000${nn}`, `CZ900000${nn}`, `Test Hesabı ${nn}`, i === count ? 'CLOSED' : 'ACTIVE'],
+        );
+        const { rows } = await pool.query<WalletRow>('SELECT * FROM wallets WHERE id = $1', [walletId]);
+        if (rows[0].status === 'ACTIVE') {
+          await applyOperation(pool, log, { walletId, type: 'DEPOSIT', amountMinor: 100_000, idempotencyKey: `test-wallet-opening:${walletId}` });
+        }
+        out.push((await pool.query<WalletRow>('SELECT * FROM wallets WHERE id = $1', [walletId])).rows[0]);
+      }
+      return { items: out.map(toV2) };
+    },
+  });
+
   const missing = spec.unbound();
   if (missing.length) throw new Error(`Spec'te olup kodda olmayan operasyonlar: ${missing.join(', ')}`);
   await listen(rt);

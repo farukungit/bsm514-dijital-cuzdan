@@ -177,6 +177,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/wallets/operations/{idempotencyKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Uzlaştırma sorgusu: bu idempotency anahtarıyla bir işlem uygulanmış mı? Sonucu belirsiz kalan
+         *     (zaman aşımı) bir saga adımından sonra telafi kararı vermeden önce kullanılır.
+         */
+        get: operations["internalGetOperation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/ledger/verify": {
         parameters: {
             query?: never;
@@ -222,6 +242,43 @@ export interface paths {
         put?: never;
         /** Verilen transferlerin defterdeki net etkisi (bütünlük testi için) */
         post: operations["internalTransferEffects"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/ledger/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Defter denetimi (servisler arası; bütünlük testi kullanır) */
+        get: operations["internalVerifyLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/test-wallets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bütünlük testinin sentetik hesaplarını hazırlar (yoksa açar, her birine bir kez açılış
+         *     bakiyesi yatırır). Son hesap KAPALI'dır: ona giden transferler doğal olarak telafiye düşer.
+         */
+        post: operations["internalEnsureTestWallets"];
         delete?: never;
         options?: never;
         head?: never;
@@ -652,6 +709,29 @@ export interface operations {
             422: components["responses"]["Problem"];
         };
     };
+    internalGetOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                idempotencyKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description İşlem uygulanmış */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationResult"];
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
     adminVerifyLedger: {
         parameters: {
             query?: never;
@@ -723,6 +803,54 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["TransferEffect"][];
+                    };
+                };
+            };
+        };
+    };
+    internalVerifyLedger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Denetim raporu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerReport"];
+                };
+            };
+        };
+    };
+    internalEnsureTestWallets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    count: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Test hesapları */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WalletV2"][];
                     };
                 };
             };

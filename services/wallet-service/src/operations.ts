@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Errors, type Pool, type Logger } from '@cuzdan/common';
+import { Errors, type Pool, type PoolClient, type Logger } from '@cuzdan/common';
+
 import { postLedger } from './ledger.js';
 
 export type OpType = 'DEBIT' | 'CREDIT' | 'REFUND' | 'DEPOSIT';
@@ -71,18 +72,6 @@ export async function applyOperation(pool: Pool, log: Logger, input: OperationIn
   const replay = await findByKey(pool, input);
   if (replay) return replay;
 
-  if (input.type === 'REFUND') {
-    const { rows } = await pool.query<{ debited: number; refunded: number }>(
-      `SELECT coalesce(sum(amount_minor) FILTER (WHERE type = 'DEBIT'), 0)::bigint AS debited,
-              coalesce(sum(amount_minor) FILTER (WHERE type = 'REFUND'), 0)::bigint AS refunded
-         FROM wallet_operations WHERE wallet_id = $1 AND transfer_id = $2`,
-      [input.walletId, input.transferId ?? null],
-    );
-    if (rows[0].debited - rows[0].refunded < input.amountMinor) {
-      throw Errors.unprocessable('REFUND_EXCEEDS_DEBIT', 'İade tutarı bu transferin borç tutarını aşamaz');
-    }
-  }
-
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const { rows } = await pool.query<WalletRow>('SELECT * FROM wallets WHERE id = $1', [input.walletId]);
     const wallet = rows[0];
@@ -99,6 +88,15 @@ export async function applyOperation(pool: Pool, log: Logger, input: OperationIn
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      if (input.transferId) {
+        // Aynı transferin borç ve iadesi sıraya girer (bkz. 003 migration'ı: iptal önce gelirse).
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [input.transferId]);
+        const blocked = await transferGuard(client, input, wallet.id);
+        if (blocked) {
+          await client.query('COMMIT'); // iptal kaydı (varsa) kalıcı olsun
+          throw blocked;
+        }
+      }
       const upd = await client.query('UPDATE wallets SET balance_minor = $1, version = version + 1, updated_at = now() WHERE id = $2 AND version = $3', [
         newBalance,
         wallet.id,
@@ -133,6 +131,35 @@ export async function applyOperation(pool: Pool, log: Logger, input: OperationIn
     }
   }
   throw Errors.conflict('CONCURRENT_MODIFICATION', 'Cüzdan çok sık güncelleniyor, lütfen tekrar deneyin');
+}
+
+/**
+ * Transfer kuralları (advisory lock altında çalışır):
+ *  - DEBIT: transfer daha önce iptal edildiyse (iade borçtan önce geldiyse) reddedilir.
+ *  - REFUND: yalnız aynı transferin borcuna karşılık ve en fazla onun kadar. Hiç borç yoksa transfer
+ *    iptal olarak işaretlenir; böylece yolda kalmış bir borç sonradan yazılamaz.
+ */
+async function transferGuard(c: PoolClient, input: OperationInput, walletId: string): Promise<Error | null> {
+  if (input.type === 'DEBIT') {
+    const { rowCount } = await c.query('SELECT 1 FROM transfer_cancellations WHERE transfer_id = $1', [input.transferId]);
+    return rowCount ? Errors.unprocessable('TRANSFER_CANCELLED', 'Bu transfer telafi edildi; borçlandırma artık yapılamaz') : null;
+  }
+  if (input.type === 'REFUND') {
+    const { rows } = await c.query<{ debited: string; refunded: string }>(
+      `SELECT coalesce(sum(amount_minor) FILTER (WHERE type = 'DEBIT'), 0) AS debited,
+              coalesce(sum(amount_minor) FILTER (WHERE type = 'REFUND'), 0) AS refunded
+         FROM wallet_operations WHERE wallet_id = $1 AND transfer_id = $2`,
+      [walletId, input.transferId],
+    );
+    const debited = Number(rows[0].debited);
+    if (debited - Number(rows[0].refunded) < input.amountMinor) {
+      if (debited === 0) {
+        await c.query('INSERT INTO transfer_cancellations (transfer_id, wallet_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [input.transferId, walletId]);
+      }
+      return Errors.unprocessable('REFUND_EXCEEDS_DEBIT', 'İade tutarı bu transferin borç tutarını aşamaz');
+    }
+  }
+  return null;
 }
 
 async function findByKey(pool: Pool, input: OperationInput): Promise<OperationResult | null> {

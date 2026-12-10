@@ -248,6 +248,31 @@ paths:
           $ref: './common.yaml#/components/responses/Problem'
         '422':
           $ref: './common.yaml#/components/responses/Problem'
+  /internal/wallets/operations/{idempotencyKey}:
+    get:
+      operationId: internalGetOperation
+      tags: [internal]
+      summary: |
+        Uzlaştırma sorgusu: bu idempotency anahtarıyla bir işlem uygulanmış mı? Sonucu belirsiz kalan
+        (zaman aşımı) bir saga adımından sonra telafi kararı vermeden önce kullanılır.
+      security:
+        - internalKey: []
+      parameters:
+        - name: idempotencyKey
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: İşlem uygulanmış
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResult'
+        '404':
+          $ref: './common.yaml#/components/responses/Problem'
   /v1/admin/ledger/verify:
     get:
       operationId: adminVerifyLedger
@@ -334,6 +359,55 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/TransferEffect'
+  /internal/ledger/verify:
+    get:
+      operationId: internalVerifyLedger
+      tags: [internal]
+      summary: Defter denetimi (servisler arası; bütünlük testi kullanır)
+      security:
+        - internalKey: []
+      responses:
+        '200':
+          description: Denetim raporu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerReport'
+  /internal/test-wallets:
+    post:
+      operationId: internalEnsureTestWallets
+      tags: [internal]
+      summary: |
+        Bütünlük testinin sentetik hesaplarını hazırlar (yoksa açar, her birine bir kez açılış
+        bakiyesi yatırır). Son hesap KAPALI'dır: ona giden transferler doğal olarak telafiye düşer.
+      security:
+        - internalKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [count]
+              properties:
+                count:
+                  type: integer
+                  minimum: 3
+                  maximum: 20
+      responses:
+        '200':
+          description: Test hesapları
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WalletV2'
 components:
   parameters:
     AccountNo:
