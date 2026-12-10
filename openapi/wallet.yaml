@@ -1,0 +1,377 @@
+openapi: 3.0.3
+info:
+  title: Wallet Service
+  version: 2.0.0
+  description: |
+    Cüzdan ve bakiye sahibi servis. Bakiyeler tamsayı kuruş olarak tutulur; her bakiye
+    değişikliği iyimser kilitleme (version) ve idempotency anahtarıyla yapılır.
+    v1 (kullanımdan kalkıyor) bakiyeyi ondalık sayı döner; v2 Money nesnesi döner.
+servers:
+  - url: http://wallet-service:3000
+tags:
+  - name: wallets
+  - name: admin
+  - name: internal
+paths:
+  /v1/wallets/me:
+    get:
+      operationId: getMyWalletV1
+      tags: [wallets]
+      deprecated: true
+      summary: "v1: bakiye ondalık TL (number). Yerine /v2/wallets/me kullanın."
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cüzdan (v1)
+          headers:
+            Deprecation:
+              schema:
+                type: string
+            Sunset:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletV1'
+        '404':
+          $ref: './common.yaml#/components/responses/Problem'
+  /v2/wallets/me:
+    get:
+      operationId: getMyWalletV2
+      tags: [wallets]
+      summary: "v2: bakiye Money nesnesi (kuruş + para birimi + biçimli metin), iyimser kilit sürümü dahil."
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cüzdan (v2)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletV2'
+        '404':
+          $ref: './common.yaml#/components/responses/Problem'
+  /v1/wallets/me/operations:
+    get:
+      operationId: listMyOperations
+      tags: [wallets]
+      summary: Hesap hareketleri (borç, alacak, iade, yükleme)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/Limit'
+        - $ref: './common.yaml#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Hareket listesi
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Operation'
+                  total:
+                    type: integer
+  /v1/wallets/lookup/{accountNo}:
+    get:
+      operationId: lookupWallet
+      tags: [wallets]
+      summary: Alıcı hesap doğrulama (isim maskeli döner)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AccountNo'
+      responses:
+        '200':
+          description: Hesap bulundu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletLookup'
+        '404':
+          $ref: './common.yaml#/components/responses/Problem'
+  /v1/admin/wallets:
+    get:
+      operationId: adminListWallets
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/Limit'
+        - $ref: './common.yaml#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Tüm cüzdanlar (ADMIN)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WalletV2'
+                  total:
+                    type: integer
+        '403':
+          $ref: './common.yaml#/components/responses/Problem'
+  /v1/admin/wallets/{id}/deposit:
+    post:
+      operationId: adminDeposit
+      tags: [admin]
+      summary: Cüzdana para yükleme (ADMIN, idempotent)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/Uuid'
+        - $ref: './common.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amountMinor]
+              properties:
+                amountMinor:
+                  type: integer
+                  minimum: 1
+                  maximum: 100000000
+      responses:
+        '200':
+          description: Yükleme sonrası cüzdan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletV2'
+        '404':
+          $ref: './common.yaml#/components/responses/Problem'
+  /v1/admin/wallets/{id}/status:
+    patch:
+      operationId: adminSetWalletStatus
+      tags: [admin]
+      summary: Cüzdanı aç/kapat (ADMIN). Kapalı cüzdana gelen transfer telafiyle geri alınır.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status:
+                  $ref: '#/components/schemas/WalletStatus'
+      responses:
+        '200':
+          description: Güncel cüzdan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletV2'
+  /internal/wallets/by-user/{userId}:
+    get:
+      operationId: internalGetWalletByUser
+      tags: [internal]
+      security:
+        - internalKey: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Cüzdan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletV2'
+        '404':
+          $ref: './common.yaml#/components/responses/Problem'
+  /internal/wallets/by-account/{accountNo}:
+    get:
+      operationId: internalGetWalletByAccount
+      tags: [internal]
+      security:
+        - internalKey: []
+      parameters:
+        - $ref: '#/components/parameters/AccountNo'
+      responses:
+        '200':
+          description: Cüzdan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletV2'
+        '404':
+          $ref: './common.yaml#/components/responses/Problem'
+  /internal/wallets/operations:
+    post:
+      operationId: internalApplyOperation
+      tags: [internal]
+      summary: |
+        Saga adımı: DEBIT / CREDIT / REFUND. idempotencyKey aynıysa işlem tekrar
+        uygulanmaz, ilk sonucun aynısı döner (güvenli yeniden deneme).
+      security:
+        - internalKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperationRequest'
+      responses:
+        '200':
+          description: Uygulanan (veya daha önce uygulanmış) işlem
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResult'
+        '404':
+          $ref: './common.yaml#/components/responses/Problem'
+        '409':
+          $ref: './common.yaml#/components/responses/Problem'
+        '422':
+          $ref: './common.yaml#/components/responses/Problem'
+components:
+  parameters:
+    AccountNo:
+      name: accountNo
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^CZ[0-9]{8}$'
+  schemas:
+    WalletStatus:
+      type: string
+      enum: [ACTIVE, CLOSED]
+    WalletV1:
+      type: object
+      required: [id, accountNo, balance, currency, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        accountNo:
+          type: string
+        balance:
+          type: number
+          description: "Ondalık TL (ör. 1250.5). Kayan nokta hatalarına açık olduğu için v2'de kaldırıldı."
+        currency:
+          type: string
+        status:
+          $ref: '#/components/schemas/WalletStatus'
+    WalletV2:
+      type: object
+      required: [id, userId, accountNo, ownerName, balance, status, version, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        accountNo:
+          type: string
+          example: CZ10000001
+        ownerName:
+          type: string
+        balance:
+          $ref: './common.yaml#/components/schemas/Money'
+        status:
+          $ref: '#/components/schemas/WalletStatus'
+        version:
+          type: integer
+          description: İyimser kilitleme sürümü; her bakiye değişikliğinde artar.
+        updatedAt:
+          type: string
+          format: date-time
+    WalletLookup:
+      type: object
+      required: [accountNo, ownerName, status]
+      properties:
+        accountNo:
+          type: string
+        ownerName:
+          type: string
+          example: "Ay** Yı****"
+        status:
+          $ref: '#/components/schemas/WalletStatus'
+    OperationType:
+      type: string
+      enum: [DEBIT, CREDIT, REFUND, DEPOSIT]
+    OperationRequest:
+      type: object
+      additionalProperties: false
+      required: [walletId, type, amountMinor, idempotencyKey, transferId]
+      properties:
+        walletId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [DEBIT, CREDIT, REFUND]
+        amountMinor:
+          type: integer
+          minimum: 1
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 150
+        transferId:
+          type: string
+          format: uuid
+    OperationResult:
+      type: object
+      required: [operationId, walletId, type, amountMinor, balanceAfterMinor, replayed]
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        walletId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/OperationType'
+        amountMinor:
+          type: integer
+        balanceAfterMinor:
+          type: integer
+        replayed:
+          type: boolean
+          description: true ise bu anahtar daha önce işlenmişti; bakiye ikinci kez değişmedi.
+    Operation:
+      type: object
+      required: [id, type, amount, balanceAfter, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/OperationType'
+        amount:
+          $ref: './common.yaml#/components/schemas/Money'
+        balanceAfter:
+          $ref: './common.yaml#/components/schemas/Money'
+        transferId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time

@@ -1,0 +1,136 @@
+openapi: 3.0.3
+info:
+  title: Ortak şemalar
+  version: 1.0.0
+  description: Tüm servis sözleşmelerinin paylaştığı şemalar (hata modeli, para, sayfalama).
+paths: {}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    internalKey:
+      type: apiKey
+      in: header
+      name: x-internal-key
+  parameters:
+    CorrelationId:
+      name: x-correlation-id
+      in: header
+      required: false
+      description: Gateway tarafından üretilen korelasyon kimliği; tüm servislere ve mesajlara taşınır.
+      schema:
+        type: string
+        maxLength: 100
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Aynı isteğin iki kez işlenmesini önler (8-100 karakter).
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 100
+    Prefer:
+      name: Prefer
+      in: header
+      required: false
+      description: "RFC 7240. `wait=5` verilirse sunucu saga bitene kadar en fazla 5 sn bekleyip sonucu döner."
+      schema:
+        type: string
+        maxLength: 50
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Uuid:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Problem:
+      description: RFC 7807 hata gövdesi
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      description: RFC 7807 (application/problem+json) hata modeli.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          example: https://cuzdan.dev/problems/insufficient-funds
+        title:
+          type: string
+          example: Yetersiz bakiye
+        status:
+          type: integer
+          example: 422
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          example: INSUFFICIENT_FUNDS
+        correlationId:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    Money:
+      type: object
+      description: Para her zaman tamsayı kuruş (minor unit) olarak taşınır.
+      required: [amountMinor, currency, formatted]
+      properties:
+        amountMinor:
+          type: integer
+          example: 125050
+        currency:
+          type: string
+          enum: [TRY]
+        formatted:
+          type: string
+          example: "₺1.250,50"
+    Role:
+      type: string
+      enum: [USER, ADMIN]
+    Health:
+      type: object
+      required: [status, service]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        service:
+          type: string
+        checks:
+          type: object
+          additionalProperties:
+            type: string

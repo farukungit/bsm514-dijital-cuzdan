@@ -1,0 +1,74 @@
+openapi: 3.0.3
+info:
+  title: API Gateway
+  version: 1.0.0
+  description: |
+    Tüm istemci trafiğinin tek giriş noktası (http://localhost:8080).
+
+    Gateway'in sorumlulukları:
+    1. **Korelasyon ID**: her isteğe `x-correlation-id` üretir (gelen varsa korur), yanıta ve iç servislere taşır.
+    2. **JWT doğrulama**: RS256 token'ı auth-service JWKS anahtarıyla doğrular; `/api/v*/admin/**` için ADMIN rolü ister.
+       (Servisler de token'ı ayrıca doğrular: derinlemesine savunma.)
+    3. **Rate limit**: IP başına dakikada 300 istek; giriş/kayıt için dakikada 20.
+    4. **Yönlendirme** (`/api` öneki atılarak iletilir):
+
+    | Yol | Hedef servis |
+    |-----|--------------|
+    | /api/v1/auth/** | auth-service |
+    | /api/v1/admin/users/** | auth-service |
+    | /api/v{1,2}/wallets/** , /api/v1/admin/wallets/** | wallet-service |
+    | /api/v{1,2}/transfers/** , /api/v1/admin/transfers/** , /api/v1/admin/fault-injection | transfer-service |
+    | /api/v1/events/** , /api/v1/notifications/** , /api/v1/admin/{events,logs,traces,stats}/** | audit-service |
+
+    `/internal/**` yolları gateway'den asla dışarı açılmaz.
+    Servis sözleşmelerinin tamamı: auth.yaml, wallet.yaml, transfer.yaml, audit.yaml (Swagger UI: /docs).
+servers:
+  - url: http://localhost:8080
+paths:
+  /health:
+    get:
+      operationId: gatewayHealth
+      responses:
+        '200':
+          description: Gateway ayakta
+          content:
+            application/json:
+              schema:
+                $ref: './common.yaml#/components/schemas/Health'
+  /api/v1/admin/system/health:
+    get:
+      operationId: adminSystemHealth
+      summary: Tüm servislerin ve altyapının anlık sağlık durumu (canlı topoloji için)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Servis sağlık tablosu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [checkedAt, services]
+                properties:
+                  checkedAt:
+                    type: string
+                    format: date-time
+                  services:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, status, latencyMs]
+                      properties:
+                        name:
+                          type: string
+                        status:
+                          type: string
+                          enum: [up, down]
+                        latencyMs:
+                          type: integer
+                        checks:
+                          type: object
+                          additionalProperties:
+                            type: string
+        '403':
+          $ref: './common.yaml#/components/responses/Problem'

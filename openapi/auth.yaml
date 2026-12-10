@@ -1,0 +1,180 @@
+openapi: 3.0.3
+info:
+  title: Auth Service
+  version: 1.0.0
+  description: |
+    Kimlik doğrulama ve kullanıcı yönetimi. RS256 imzalı JWT üretir, açık anahtarı
+    JWKS uç noktasından yayınlar. Gateway ve diğer servisler token'ı bu anahtarla doğrular.
+servers:
+  - url: http://auth-service:3000
+tags:
+  - name: auth
+  - name: admin
+  - name: system
+paths:
+  /v1/auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Yeni kullanıcı kaydı (USER rolü). Cüzdan, user.registered olayıyla asenkron açılır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Kayıt başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: './common.yaml#/components/responses/Problem'
+        '409':
+          $ref: './common.yaml#/components/responses/Problem'
+  /v1/auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: E-posta + parola ile giriş, access token döner.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Giriş başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          $ref: './common.yaml#/components/responses/Problem'
+  /v1/auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Oturumdaki kullanıcı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: './common.yaml#/components/responses/Problem'
+  /v1/admin/users:
+    get:
+      operationId: listUsers
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/Limit'
+        - $ref: './common.yaml#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Kullanıcı listesi (yalnız ADMIN)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+                  total:
+                    type: integer
+        '403':
+          $ref: './common.yaml#/components/responses/Problem'
+  /.well-known/jwks.json:
+    get:
+      operationId: getJwks
+      tags: [system]
+      summary: JWT doğrulama için açık anahtar kümesi (JWKS)
+      responses:
+        '200':
+          description: JWKS
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [keys]
+                properties:
+                  keys:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+components:
+  schemas:
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, fullName]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+          description: En az 8 karakter, en az bir harf ve bir rakam.
+          pattern: '^(?=.*[A-Za-z])(?=.*\d).+$'
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 100
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+    User:
+      type: object
+      required: [id, email, fullName, role, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        fullName:
+          type: string
+        role:
+          $ref: './common.yaml#/components/schemas/Role'
+        createdAt:
+          type: string
+          format: date-time
+    TokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn, user]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          description: saniye
+        user:
+          $ref: '#/components/schemas/User'

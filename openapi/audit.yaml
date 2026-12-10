@@ -1,0 +1,243 @@
+openapi: 3.0.3
+info:
+  title: Audit Service (Defter, Bildirim, Merkezi Log)
+  version: 1.0.0
+  description: |
+    RabbitMQ'dan asenkron beslenir: transfer olaylarını değişmez bir deftere (event journal) yazar,
+    kullanıcı bildirimleri üretir, tüm servislerin JSON loglarını korelasyon ID ile tek yerde toplar
+    ve saga olaylarını SSE ile canlı yayınlar (Saga Tiyatrosu).
+servers:
+  - url: http://audit-service:3000
+tags:
+  - name: events
+  - name: notifications
+  - name: admin
+paths:
+  /v1/events/stream:
+    get:
+      operationId: streamEvents
+      tags: [events]
+      summary: Saga olaylarının canlı akışı (Server-Sent Events). USER yalnız kendi transferlerini, ADMIN hepsini görür.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  /v1/notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Kullanıcının bildirimleri
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+  /v1/admin/events:
+    get:
+      operationId: adminListEvents
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/Limit'
+        - name: transferId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Olay defteri (append-only)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DomainEvent'
+  /v1/admin/logs:
+    get:
+      operationId: adminSearchLogs
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/Limit'
+        - name: correlationId
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: service
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 50
+        - name: level
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [debug, info, warn, error]
+      responses:
+        '200':
+          description: Merkezi loglar (en yeni önce)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LogEntry'
+  /v1/admin/traces/{correlationId}:
+    get:
+      operationId: adminGetTrace
+      tags: [admin]
+      summary: Bir korelasyon ID'sine ait tüm servis logları ve olaylar, zaman sırasıyla
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: correlationId
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: İz (trace)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [correlationId, services, logs, events]
+                properties:
+                  correlationId:
+                    type: string
+                  services:
+                    type: array
+                    items:
+                      type: string
+                  logs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LogEntry'
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DomainEvent'
+  /v1/admin/stats:
+    get:
+      operationId: adminStats
+      tags: [admin]
+      responses:
+        '200':
+          description: Defterden türetilmiş özet sayılar
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [completed, rolledBack, failed, volumeMinor, events, logs]
+                properties:
+                  completed:
+                    type: integer
+                  rolledBack:
+                    type: integer
+                  failed:
+                    type: integer
+                  volumeMinor:
+                    type: integer
+                  events:
+                    type: integer
+                  logs:
+                    type: integer
+      security:
+        - bearerAuth: []
+components:
+  schemas:
+    Notification:
+      type: object
+      required: [id, kind, title, body, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [TRANSFER_SENT, TRANSFER_RECEIVED, TRANSFER_ROLLED_BACK, TRANSFER_FAILED, WELCOME]
+        title:
+          type: string
+        body:
+          type: string
+        transferId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    DomainEvent:
+      type: object
+      required: [eventId, type, source, occurredAt, data]
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          example: transfer.saga.step
+        source:
+          type: string
+        correlationId:
+          type: string
+        transferId:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        data:
+          type: object
+          additionalProperties: true
+    LogEntry:
+      type: object
+      required: [id, time, level, service, msg]
+      properties:
+        id:
+          type: integer
+        time:
+          type: string
+          format: date-time
+        level:
+          type: string
+        service:
+          type: string
+        correlationId:
+          type: string
+        msg:
+          type: string
+        data:
+          type: object
+          additionalProperties: true
