@@ -20,6 +20,14 @@ paths:
       summary: Saga olaylarının canlı akışı (Server-Sent Events). USER yalnız kendi transferlerini, ADMIN hepsini görür.
       security:
         - bearerAuth: []
+      parameters:
+        - name: transferId
+          in: query
+          required: false
+          description: Yalnız bu transferin olaylarını akıt
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: text/event-stream
