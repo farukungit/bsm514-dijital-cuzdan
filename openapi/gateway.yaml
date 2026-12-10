@@ -28,6 +28,8 @@ paths:
   /health:
     get:
       operationId: gatewayHealth
+      summary: Gateway canlılık kontrolü
+      security: []
       responses:
         '200':
           description: Gateway ayakta
@@ -72,3 +74,9 @@ paths:
                             type: string
         '403':
           $ref: './common.yaml#/components/responses/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
