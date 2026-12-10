@@ -65,3 +65,41 @@ export class CircuitBreaker {
     }
   }
 }
+
+/**
+ * BULKHEAD (bölme): bir bağımlılığa aynı anda en fazla N çağrı gider, fazlası sınırlı bir kuyrukta bekler;
+ * kuyruk da doluysa hemen 503 döner. Yavaş/kapasitesi sınırlı bir bağımlılık bütün işçileri kilitleyemez.
+ * Burada fraud fonksiyonunun eşzamanlılık sınırını (Lambda "reserved concurrency") istemci tarafında uygular.
+ */
+export class Bulkhead {
+  private active = 0;
+  private readonly waiters: Array<() => void> = [];
+
+  constructor(
+    readonly name: string,
+    private readonly opts: { maxConcurrent: number; maxQueue: number },
+  ) {}
+
+  get status() {
+    return { name: this.name, active: this.active, queued: this.waiters.length, ...this.opts };
+  }
+
+  async exec<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.active >= this.opts.maxConcurrent) {
+      if (this.waiters.length >= this.opts.maxQueue) {
+        throw new AppError(503, 'BULKHEAD_FULL', `${this.name} kapasitesi dolu, çağrı reddedildi`);
+      }
+      // Slot, serbest bırakan çağrıdan doğrudan devralınır (active sayacı değişmez → aşım olmaz).
+      await new Promise<void>((resolve) => this.waiters.push(resolve));
+    } else {
+      this.active++;
+    }
+    try {
+      return await fn();
+    } finally {
+      const next = this.waiters.shift();
+      if (next) next();
+      else this.active--;
+    }
+  }
+}

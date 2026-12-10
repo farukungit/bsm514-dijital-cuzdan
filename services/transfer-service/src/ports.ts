@@ -1,4 +1,4 @@
-import { callService, CircuitBreaker, getCorrelationId, UpstreamError, AppError, type Logger } from '@cuzdan/common';
+import { callService, CircuitBreaker, Bulkhead, getCorrelationId, UpstreamError, AppError, type Logger } from '@cuzdan/common';
 import type { FraudDecision, SagaPorts, WalletOp } from './saga.js';
 
 export interface WalletView {
@@ -15,11 +15,13 @@ const isInfraError = (err: unknown) => !(err instanceof UpstreamError) || err.st
 export function createPorts(log: Logger, cfg: { walletUrl: string; fraudUrl: string; timeoutMs: number }) {
   const walletBreaker = new CircuitBreaker('wallet-service', log, { failureThreshold: 5, openMs: 5_000 });
   const fraudBreaker = new CircuitBreaker('fraud-check', log, { failureThreshold: 3, openMs: 10_000 });
+  // Fonksiyonun eşzamanlılık sınırı (Lambda "reserved concurrency"; yerel emülatör tek çağrı işler).
+  const fraudBulkhead = new Bulkhead('fraud-check', { maxConcurrent: Number(process.env.FRAUD_CONCURRENCY ?? 1), maxQueue: 200 });
 
   const ports: SagaPorts = {
     // Serverless fonksiyon: AWS Lambda Invoke API'si (yerelde Runtime Interface Emulator).
     async fraudCheck(input): Promise<FraudDecision> {
-      return fraudBreaker.exec(async () => {
+      return fraudBreaker.exec(() => fraudBulkhead.exec(async () => {
         let res: Response;
         try {
           res = await fetch(`${cfg.fraudUrl}/2015-03-31/functions/function/invocations`, {
@@ -35,7 +37,7 @@ export function createPorts(log: Logger, cfg: { walletUrl: string; fraudUrl: str
         const body = (await res.json()) as FraudDecision & { errorMessage?: string };
         if (body.errorMessage) throw new UpstreamError('fraud-check', 502, { type: 'about:blank', title: 'fraud-check', status: 502, code: 'FRAUD_ERROR', detail: body.errorMessage });
         return body;
-      }, isInfraError);
+      }), isInfraError);
     },
 
     async walletOp(op: WalletOp): Promise<void> {
@@ -43,6 +45,19 @@ export function createPorts(log: Logger, cfg: { walletUrl: string; fraudUrl: str
         () => callService('wallet-service', `${cfg.walletUrl}/internal/wallets/operations`, { method: 'POST', body: op, timeoutMs: cfg.timeoutMs }),
         isInfraError,
       );
+    },
+
+    async walletOpApplied(idempotencyKey: string): Promise<boolean> {
+      try {
+        await walletBreaker.exec(
+          () => callService('wallet-service', `${cfg.walletUrl}/internal/wallets/operations/${encodeURIComponent(idempotencyKey)}`, { timeoutMs: cfg.timeoutMs }),
+          isInfraError,
+        );
+        return true;
+      } catch (err) {
+        if (err instanceof UpstreamError && err.status === 404) return false;
+        throw err;
+      }
     },
   };
 
@@ -61,5 +76,5 @@ export function createPorts(log: Logger, cfg: { walletUrl: string; fraudUrl: str
     throw err;
   };
 
-  return { ports, wallets, rethrow, breakers: [walletBreaker, fraudBreaker] };
+  return { ports, wallets, rethrow, breakers: [walletBreaker, fraudBreaker], bulkheads: [fraudBulkhead] };
 }
