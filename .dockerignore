@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+.git
+web/node_modules
+web/dist
+docs
+postman
+*.md
+.env

@@ -1,0 +1,26 @@
+{
+  "name": "bsm514-dijital-cuzdan",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "functions/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @cuzdan/common && npm run build -w @cuzdan/gateway -w @cuzdan/auth-service -w @cuzdan/wallet-service -w @cuzdan/transfer-service -w @cuzdan/audit-service -w @cuzdan/fraud-check",
+    "typecheck": "npm run build -w @cuzdan/common && npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "gen:types": "node scripts/gen-types.mjs",
+    "lint:openapi": "redocly lint openapi/auth.yaml openapi/wallet.yaml openapi/transfer.yaml openapi/audit.yaml openapi/gateway.yaml"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "openapi-typescript": "^7.4.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0",
+    "ajv": "^8.17.0",
+    "ajv-formats": "^3.0.0"
+  }
+}
