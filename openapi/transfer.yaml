@@ -217,7 +217,7 @@ paths:
     put:
       operationId: setFaultInjection
       tags: [admin]
-      summary: Bir sonraki transferde (veya her transferde) seçilen saga adımını boz (demo için).
+      summary: Bir sonraki transferde (ONCE), her transferde (ALWAYS) ya da olasılıkla (RANDOM) seçilen saga adımını boz.
       security:
         - bearerAuth: []
       requestBody:
@@ -233,7 +233,12 @@ paths:
                   $ref: '#/components/schemas/FaultStep'
                 mode:
                   type: string
-                  enum: [ONCE, ALWAYS]
+                  enum: [ONCE, ALWAYS, RANDOM]
+                probability:
+                  type: number
+                  minimum: 0
+                  maximum: 1
+                  description: RANDOM modunda adımın bozulma olasılığı (bütünlük testi)
       responses:
         '200':
           description: Güncel ayar
@@ -251,16 +256,19 @@ components:
       enum: [FRAUD_CHECK, DEBIT_SENDER, CREDIT_RECEIVER, REFUND_SENDER, COMPLETE]
     FaultStep:
       type: string
-      enum: [NONE, FRAUD_CHECK, DEBIT_SENDER, CREDIT_RECEIVER, REFUND_SENDER]
+      enum: [NONE, ANY, FRAUD_CHECK, DEBIT_SENDER, CREDIT_RECEIVER, REFUND_SENDER]
+      description: ANY yalnız RANDOM modunda anlamlıdır (her adım olasılıkla bozulur)
     FaultInjection:
       type: object
-      required: [step, mode, updatedAt]
+      required: [step, mode, probability, updatedAt]
       properties:
         step:
           $ref: '#/components/schemas/FaultStep'
         mode:
           type: string
-          enum: [ONCE, ALWAYS]
+          enum: [ONCE, ALWAYS, RANDOM]
+        probability:
+          type: number
         updatedAt:
           type: string
           format: date-time

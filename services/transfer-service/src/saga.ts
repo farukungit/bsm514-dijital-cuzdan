@@ -18,7 +18,7 @@ import type { Logger } from '@cuzdan/common';
 
 export type TransferStatus = 'PENDING' | 'DEBITED' | 'CREDITED' | 'COMPLETED' | 'COMPENSATING' | 'ROLLED_BACK' | 'FAILED';
 export type StepName = 'FRAUD_CHECK' | 'DEBIT_SENDER' | 'CREDIT_RECEIVER' | 'REFUND_SENDER' | 'COMPLETE';
-export type FaultStep = 'NONE' | 'FRAUD_CHECK' | 'DEBIT_SENDER' | 'CREDIT_RECEIVER' | 'REFUND_SENDER';
+export type FaultStep = 'NONE' | 'ANY' | 'FRAUD_CHECK' | 'DEBIT_SENDER' | 'CREDIT_RECEIVER' | 'REFUND_SENDER';
 
 export const TERMINAL: TransferStatus[] = ['COMPLETED', 'ROLLED_BACK', 'FAILED'];
 
