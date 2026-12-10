@@ -1,0 +1,31 @@
+{
+  "name": "@cuzdan/common",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@apidevtools/json-schema-ref-parser": "^11.7.0",
+    "amqplib": "^0.10.5",
+    "fastify": "^5.2.0",
+    "jose": "^5.9.0",
+    "pg": "^8.13.0",
+    "pino": "^9.5.0",
+    "yaml": "^2.6.0"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.5",
+    "@types/pg": "^8.11.0"
+  }
+}
