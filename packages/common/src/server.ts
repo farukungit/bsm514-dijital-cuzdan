@@ -64,7 +64,7 @@ export function buildApp(name: string, log: Logger): FastifyInstance {
   app.setErrorHandler(problemErrorHandler);
   app.setNotFoundHandler((request, reply) => sendProblem(reply, toProblem(404, 'ROUTE_NOT_FOUND', `${request.method} ${request.url} bulunamadı`, request.url)));
   app.get('/health/live', async () => ({ status: 'ok', service: name }));
-  return app;
+  return app as unknown as FastifyInstance;
 }
 
 export async function createRuntime(opts: RuntimeOptions): Promise<ServiceRuntime> {
