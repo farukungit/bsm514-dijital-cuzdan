@@ -1,0 +1,160 @@
+# Dijital Cüzdan — tek komutla tüm sistem:  docker compose up --build
+# Dışarı açık portlar: 3000 (web arayüzü), 8080 (API gateway), 15672 (RabbitMQ yönetim paneli, demo için).
+# Veritabanları ve servisler dışarı açık DEĞİL; yalnız iç ağdan erişilir.
+
+name: cuzdan
+
+x-db: &db
+  image: postgres:16-alpine
+  restart: unless-stopped
+  environment: &db-env
+    POSTGRES_USER: cuzdan
+    POSTGRES_PASSWORD: ${DB_PASSWORD:-cuzdan-dev-pass}
+  healthcheck:
+    test: ['CMD-SHELL', 'pg_isready -U cuzdan -d $${POSTGRES_DB}']
+    interval: 3s
+    timeout: 3s
+    retries: 30
+
+x-svc: &svc
+  restart: unless-stopped
+  build: &svc-build
+    context: .
+    dockerfile: Dockerfile.service
+  healthcheck: &svc-health
+    test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/health/ready']
+    interval: 3s
+    timeout: 3s
+    retries: 40
+    start_period: 5s
+
+x-common-env: &common-env
+  RABBITMQ_URL: amqp://cuzdan:${RABBITMQ_PASSWORD:-cuzdan-dev-pass}@rabbitmq:5672
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:-dev-internal-key-change-me-0123456789}
+  JWKS_URL: http://auth-service:3000/.well-known/jwks.json
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  SEED_DEMO: ${SEED_DEMO:-true}
+
+services:
+  # ---------------- Altyapı ----------------
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: cuzdan
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-cuzdan-dev-pass}
+    ports:
+      - '15672:15672'
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'check_port_connectivity']
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  auth-db:
+    <<: *db
+    environment: { <<: *db-env, POSTGRES_DB: auth }
+    volumes: [auth-data:/var/lib/postgresql/data]
+  wallet-db:
+    <<: *db
+    environment: { <<: *db-env, POSTGRES_DB: wallet }
+    volumes: [wallet-data:/var/lib/postgresql/data]
+  transfer-db:
+    <<: *db
+    environment: { <<: *db-env, POSTGRES_DB: transfer }
+    volumes: [transfer-data:/var/lib/postgresql/data]
+  audit-db:
+    <<: *db
+    environment: { <<: *db-env, POSTGRES_DB: audit }
+    volumes: [audit-data:/var/lib/postgresql/data]
+
+  # ---------------- Serverless fonksiyon (AWS Lambda imajı + Runtime Interface Emulator) ----------------
+  fraud-check:
+    build:
+      context: .
+      dockerfile: functions/fraud-check/Dockerfile
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', '/var/lang/bin/node', '-e', "fetch('http://127.0.0.1:8080/2015-03-31/functions/function/invocations',{method:'POST',body:'{\"ping\":true}'}).then(r=>r.json()).then(j=>process.exit(j.pong?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # ---------------- Mikroservisler ----------------
+  auth-service:
+    <<: *svc
+    build: { <<: *svc-build, args: { SERVICE: auth-service } }
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgres://cuzdan:${DB_PASSWORD:-cuzdan-dev-pass}@auth-db:5432/auth
+    depends_on:
+      auth-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  wallet-service:
+    <<: *svc
+    build: { <<: *svc-build, args: { SERVICE: wallet-service } }
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgres://cuzdan:${DB_PASSWORD:-cuzdan-dev-pass}@wallet-db:5432/wallet
+    depends_on:
+      wallet-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      auth-service: { condition: service_healthy }
+
+  transfer-service:
+    <<: *svc
+    build: { <<: *svc-build, args: { SERVICE: transfer-service } }
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgres://cuzdan:${DB_PASSWORD:-cuzdan-dev-pass}@transfer-db:5432/transfer
+      WALLET_URL: http://wallet-service:3000
+      FRAUD_URL: http://fraud-check:8080
+      DEMO_STEP_DELAY_MS: ${DEMO_STEP_DELAY_MS:-600}
+    depends_on:
+      transfer-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      auth-service: { condition: service_healthy }
+      wallet-service: { condition: service_healthy }
+      fraud-check: { condition: service_healthy }
+
+  audit-service:
+    <<: *svc
+    build: { <<: *svc-build, args: { SERVICE: audit-service } }
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgres://cuzdan:${DB_PASSWORD:-cuzdan-dev-pass}@audit-db:5432/audit
+    depends_on:
+      audit-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      auth-service: { condition: service_healthy }
+
+  gateway:
+    <<: *svc
+    build: { <<: *svc-build, args: { SERVICE: gateway } }
+    environment:
+      <<: *common-env
+      PORT: '8080'
+      AUTH_URL: http://auth-service:3000
+      WALLET_URL: http://wallet-service:3000
+      TRANSFER_URL: http://transfer-service:3000
+      AUDIT_URL: http://audit-service:3000
+      FRAUD_URL: http://fraud-check:8080
+      RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-300}
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+    ports:
+      - '8080:8080'
+    healthcheck:
+      <<: *svc-health
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/health/ready']
+    depends_on:
+      auth-service: { condition: service_healthy }
+      wallet-service: { condition: service_healthy }
+      transfer-service: { condition: service_healthy }
+      audit-service: { condition: service_healthy }
+
+volumes:
+  auth-data:
+  wallet-data:
+  transfer-data:
+  audit-data:

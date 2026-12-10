@@ -1,0 +1,39 @@
+# Tüm Node servisleri için tek, parametreli Dockerfile:  --build-arg SERVICE=wallet-service
+# Bağımlılık katmanı tüm servislerde aynıdır; Docker önbelleği sayesinde bir kez kurulur.
+
+# ---------- 1) bağımlılıklar ----------
+FROM node:22-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/common/package.json packages/common/
+COPY services/gateway/package.json services/gateway/
+COPY services/auth-service/package.json services/auth-service/
+COPY services/wallet-service/package.json services/wallet-service/
+COPY services/transfer-service/package.json services/transfer-service/
+COPY services/audit-service/package.json services/audit-service/
+COPY functions/fraud-check/package.json functions/fraud-check/
+RUN npm ci --no-audit --no-fund --ignore-scripts
+
+# ---------- 2) derleme ----------
+FROM deps AS build
+ARG SERVICE
+COPY packages/common packages/common
+COPY services/${SERVICE} services/${SERVICE}
+RUN npm run build -w @cuzdan/common && npm run build -w @cuzdan/${SERVICE} \
+ && npm prune --omit=dev --no-audit --no-fund
+
+# ---------- 3) çalışma imajı (yalnız derlenmiş kod + üretim bağımlılıkları, root olmayan kullanıcı) ----------
+FROM node:22-alpine
+ARG SERVICE
+ENV NODE_ENV=production OPENAPI_DIR=/app/openapi PORT=3000
+WORKDIR /app
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/packages/common/package.json ./packages/common/package.json
+COPY --from=build /app/packages/common/dist ./packages/common/dist
+COPY --from=build /app/services/${SERVICE} ./services/${SERVICE}
+COPY openapi ./openapi
+WORKDIR /app/services/${SERVICE}
+USER node
+EXPOSE 3000
+CMD ["node", "dist/index.js"]
