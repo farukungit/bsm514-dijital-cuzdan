@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { call, errorText, get } from '../../api';
-import { money, parseAmount, when } from '../../format';
+import { money, parseAmount, uuid, when } from '../../format';
 import type { Page, Wallet } from '../../types';
 import { ErrorLine, PageHead, toast, useLoad } from '../../components/ui';
 
@@ -23,7 +23,7 @@ export function AccountsPage() {
     const minor = parseAmount(amounts[w.id] ?? '');
     if (!minor) return toast('bad', 'Geçersiz tutar');
     try {
-      await call(`/v1/admin/wallets/${w.id}/deposit`, { method: 'POST', body: { amountMinor: minor } });
+      await call(`/v1/admin/wallets/${w.id}/deposit`, { method: 'POST', body: { amountMinor: minor }, headers: { 'Idempotency-Key': uuid() } });
       toast('ok', `${money(minor)} yüklendi`, w.accountNo);
       setAmounts((a) => ({ ...a, [w.id]: '' }));
       void wallets.reload();
