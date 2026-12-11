@@ -153,6 +153,23 @@ services:
       transfer-service: { condition: service_healthy }
       audit-service: { condition: service_healthy }
 
+  # Web arayüzü: statik derleme nginx ile sunulur. Tarayıcı yalnız gateway'e (localhost:8080/api) konuşur.
+  web:
+    build:
+      context: ./web
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:8080/api}
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/healthz']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      gateway: { condition: service_healthy }
+
 volumes:
   auth-data:
   wallet-data:

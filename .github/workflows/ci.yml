@@ -34,6 +34,9 @@ jobs:
         run: npm run build
       - name: Birim testler
         run: npm test
+      - name: Web arayüzü (tip kontrolü + derleme)
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm run build
 
   e2e:
     name: uçtan uca testler ve bütünlük testi
