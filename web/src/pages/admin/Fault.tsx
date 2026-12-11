@@ -8,14 +8,14 @@ const STEPS = ['FRAUD_CHECK', 'DEBIT_SENDER', 'CREDIT_RECEIVER', 'REFUND_SENDER'
 const EXPECT: Record<string, Record<string, string>> = {
   FRAUD_CHECK: {
     ONCE: 'Geçici hata: orkestratör üstel bekleme ile yeniden dener, transfer tamamlanır (adımda ×2 görünür).',
-    ALWAYS: 'Yeniden denemeler tükenir; henüz para hareket etmediği için transfer FAILED olur, telafi gerekmez.',
+    ALWAYS: 'Fonksiyon yanıt vermiyor sayılır; fail-closed: transfer FAILED olur, para hareket etmediği için telafi gerekmez.',
   },
   DEBIT_SENDER: {
     ONCE: 'Geçici hata, yeniden deneme ile tamamlanır. Borç idempotent anahtarla yapıldığından iki kez düşülmez.',
-    ALWAYS: 'Borç hiç yapılamaz → FAILED. Uzlaştırma, borcun karşıda gerçekten yapılmadığını sorgulayarak doğrular.',
+    ALWAYS: 'Borç kesin reddedilir; henüz para hareket etmediği için transfer FAILED olur, telafi gerekmez.',
   },
   CREDIT_RECEIVER: {
-    ONCE: 'Geçici hata, alacak yeniden denenir ve transfer tamamlanır.',
+    ONCE: 'Geçici hata: alacak aynı idempotency anahtarıyla yeniden denenir ve transfer tamamlanır (adımda ×2 görünür).',
     ALWAYS: 'Para gönderenden düşülmüştür ama alıcıya geçemez → telafi: REFUND_SENDER ile iade, durum ROLLED_BACK.',
   },
   REFUND_SENDER: {

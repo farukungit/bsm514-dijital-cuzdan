@@ -199,6 +199,23 @@ describe('saga orkestratörü', () => {
     expect(store.steps.filter((s) => s.step === 'DEBIT_SENDER').length).toBe(3);
   });
 
+  it('enjekte geçici hata (ONCE) yeniden denenir, kesin hata (ALWAYS) telafiye götürür', async () => {
+    const { store, wallet, saga } = setup();
+    store.faults.set('FRAUD_CHECK', ['TRANSIENT']);
+    store.faults.set('CREDIT_RECEIVER', ['TRANSIENT']);
+    store.add({ id: 't5a' });
+    const ok = await saga.start('t5a');
+    expect(ok?.status).toBe('COMPLETED');
+    expect(store.steps.filter((s) => s.step === 'CREDIT_RECEIVER').map((s) => s.ok)).toEqual([false, true]);
+    expect(store.steps.filter((s) => s.step === 'FRAUD_CHECK').length).toBe(2);
+
+    store.faults.set('CREDIT_RECEIVER', ['BEFORE']);
+    store.add({ id: 't5b' });
+    const rb = await saga.start('t5b');
+    expect(rb?.status).toBe('ROLLED_BACK');
+    expect(wallet.total()).toBe(50_000);
+  });
+
   it('alacak yanıtı kaybolursa (AFTER) telafi DEĞİL ileri kurtarma: para iki kez var olmaz', async () => {
     const { store, wallet, saga } = setup();
     store.faults.set('CREDIT_RECEIVER', ['AFTER', 'AFTER', 'AFTER']);

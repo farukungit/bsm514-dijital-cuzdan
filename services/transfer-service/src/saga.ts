@@ -66,7 +66,7 @@ export interface Failure {
  * AFTER : adım karşı tarafta YAPILDI ama yanıt kayboldu (zaman aşımı). Sonucu belirsiz en zor durum;
  *         yeniden deneme idempotency anahtarı sayesinde güvenli olmalı.
  */
-export type FaultKind = 'NONE' | 'BEFORE' | 'AFTER';
+export type FaultKind = 'NONE' | 'BEFORE' | 'TRANSIENT' | 'AFTER';
 
 export interface SagaStore {
   get(id: string): Promise<TransferRecord | null>;
@@ -253,10 +253,11 @@ export class SagaOrchestrator {
     throw lastErr ?? new StepError('UNKNOWN', 'bilinmeyen hata', false);
   }
 
-  /** İşi hata enjeksiyonu altında yürütür (BEFORE: hiç yapma; AFTER: yap ama yanıtı "kaybet"). */
+  /** İşi hata enjeksiyonu altında yürütür (BEFORE/TRANSIENT: hiç yapma; AFTER: yap ama yanıtı "kaybet"). */
   private async faulty<T>(t: TransferRecord, step: FaultStep, message: string, work: () => Promise<T>): Promise<T> {
     const kind = await this.store.consumeFault(t, step);
     if (kind === 'BEFORE') throw new StepError('FAULT_INJECTED', `Hata enjeksiyonu: ${message}`, true);
+    if (kind === 'TRANSIENT') throw new StepError('FAULT_INJECTED', `Hata enjeksiyonu (geçici): ${message}`, false);
     const result = await work();
     if (kind === 'AFTER') throw new StepError('RESPONSE_LOST', 'Hata enjeksiyonu: işlem yapıldı ama yanıt kayboldu (zaman aşımı)', false);
     return result;
@@ -267,7 +268,8 @@ export class SagaOrchestrator {
     let decision: FraudDecision;
     try {
       decision = await this.step(t, 'FRAUD_CHECK', async () => {
-        if ((await this.store.consumeFault(t, 'FRAUD_CHECK')) !== 'NONE') throw new StepError('FAULT_INJECTED', 'Hata enjeksiyonu: fraud fonksiyonu zaman aşımı', true);
+        const fk = await this.store.consumeFault(t, 'FRAUD_CHECK');
+        if (fk !== 'NONE') throw new StepError('FAULT_INJECTED', 'Hata enjeksiyonu: fraud fonksiyonu zaman aşımı', fk !== 'TRANSIENT');
         const stats = await this.store.senderStats(t);
         const d = await this.ports.fraudCheck({
           transferId: t.id,

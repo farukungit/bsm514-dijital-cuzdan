@@ -165,19 +165,22 @@ export class PgSagaStore implements SagaStore {
       if (Math.random() >= t.chaosProbability) return 'NONE';
       return Math.random() < 0.5 ? 'BEFORE' : 'AFTER';
     }
-    return (await this.globalFault(step)) ? 'BEFORE' : 'NONE';
+    return this.globalFault(step);
   }
 
-  /** Yöneticinin ayarladığı hata: RANDOM her adımı olasılıkla bozar; ONCE ilk eşleşmede tüketilir. */
-  private async globalFault(step: FaultStep): Promise<boolean> {
+  /**
+   * Yöneticinin ayarladığı hata. ALWAYS/RANDOM: kesin red (BEFORE). ONCE: geçici hata (TRANSIENT), ilk
+   * eşleşmede tüketilir; yeniden denemenin işi kurtardığı canlı görülür.
+   */
+  private async globalFault(step: FaultStep): Promise<FaultKind> {
     const { rows } = await this.pool.query<{ step: string; mode: string; probability: number }>('SELECT step, mode, probability FROM fault_injection WHERE id = 1');
     const f = rows[0];
-    if (!f || f.step === 'NONE') return false;
-    if (f.mode === 'RANDOM') return (f.step === 'ANY' || f.step === step) && Math.random() < f.probability;
-    if (f.step !== step) return false;
-    if (f.mode === 'ALWAYS') return true;
+    if (!f || f.step === 'NONE') return 'NONE';
+    if (f.mode === 'RANDOM') return (f.step === 'ANY' || f.step === step) && Math.random() < f.probability ? 'BEFORE' : 'NONE';
+    if (f.step !== step) return 'NONE';
+    if (f.mode === 'ALWAYS') return 'BEFORE';
     const upd = await this.pool.query("UPDATE fault_injection SET step = 'NONE', updated_at = now() WHERE id = 1 AND step = $1 AND mode = 'ONCE'", [step]);
-    return (upd.rowCount ?? 0) > 0;
+    return (upd.rowCount ?? 0) > 0 ? 'TRANSIENT' : 'NONE';
   }
 
   async steps(transferId: string): Promise<StepRow[]> {

@@ -109,7 +109,12 @@ export interface paths {
         };
         /** Hata enjeksiyonu ayarını oku (ADMIN) */
         get: operations["getFaultInjection"];
-        /** Bir sonraki transferde (ONCE), her transferde (ALWAYS) ya da olasılıkla (RANDOM) seçilen saga adımını boz. */
+        /**
+         * Bir sonraki transferde (ONCE), her transferde (ALWAYS) ya da olasılıkla (RANDOM) seçilen saga adımını boz.
+         * @description ONCE geçici bir hata üretir (bağlantı kopması gibi): orkestratör adımı yeniden dener ve transfer
+         *     genellikle tamamlanır. ALWAYS ve RANDOM kesin red üretir: borçtan önceki adımlarda transfer FAILED olur,
+         *     alacak adımında telafiye (iade) gidilir.
+         */
         put: operations["setFaultInjection"];
         post?: never;
         delete?: never;
