@@ -11,3 +11,6 @@ web/node_modules/
 web/dist/
 newman/
 _ders/
+
+# k6 özet çıktıları (büyük; sayılar docs/ölçüm.md içinde)
+loadtest/sonuc/

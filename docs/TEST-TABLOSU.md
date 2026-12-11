@@ -1,6 +1,6 @@
 # Test Tablosu
 
-Testler beş katmanda koşar. Hepsi gateway'in dışından, gerçek sisteme karşı ya da saf birim olarak çalışır. CI her push'ta ilk dördünü koşar (`.github/workflows/ci.yml`).
+Testler altı katmanda koşar. Hepsi gateway'in dışından, gerçek sisteme karşı ya da saf birim olarak çalışır. CI her push'ta ilk dördünü koşar (`.github/workflows/ci.yml`).
 
 | Katman | Komut | Ne doğrular | Sayı |
 |---|---|---|---|
@@ -9,6 +9,7 @@ Testler beş katmanda koşar. Hepsi gateway'in dışından, gerçek sisteme kar�
 | Sözleşme (Postman) | `npm run test:postman` | Koleksiyondaki her uç: durum kodu, şema, otomatik token | 110 doğrulama |
 | Bütünlük | `scripts/integrity-run.sh 1000 16 0.15` | 1000 eşzamanlı transfer, %15 rastgele hata (öncesi/sonrası), 8 değişmez | 1 koşu, 8 değişmez |
 | Kaos gösterimi | `scripts/kaos-demo.sh` | Hata enjeksiyonu ve gerçek servis kesintisi altında saga, sonunda defter denetimi | 6 senaryo + defter |
+| Yük (k6) | `loadtest/calistir.sh` | Okuma ve uçtan uca saga gecikmesi, 4 kademe, eşikler; ayrıntı [ölçüm.md](ölçüm.md) | 4 kademe |
 
 ## Test senaryoları (test case tablosu)
 

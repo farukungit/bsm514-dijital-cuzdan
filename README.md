@@ -84,6 +84,7 @@ npm run test:e2e                           # uçtan uca, çalışan sisteme kar�
 npm run test:postman                       # newman, tüm uçlar (110 doğrulama)
 bash scripts/integrity-run.sh 1000 16 0.15 # 1000 transfer, %15 hata, 8 değişmez
 bash scripts/kaos-demo.sh                  # hata enjeksiyonu + servis kesintisi, 6 senaryo
+bash loadtest/calistir.sh                  # k6 yük testi (sonuçlar: docs/ölçüm.md)
 ```
 
 Test senaryoları tablosu: [docs/TEST-TABLOSU.md](docs/TEST-TABLOSU.md).

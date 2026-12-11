@@ -141,6 +141,7 @@ services:
       AUDIT_URL: http://audit-service:3000
       FRAUD_URL: http://fraud-check:8080
       RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-300}
+      AUTH_RATE_LIMIT_PER_MIN: ${AUTH_RATE_LIMIT_PER_MIN:-20}
       CORS_ORIGINS: http://localhost:3000,http://localhost:5173
     ports:
       - '8080:8080'
