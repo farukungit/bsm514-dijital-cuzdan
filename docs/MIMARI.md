@@ -23,32 +23,61 @@ durumlardan geçtiğini anlatır. Diyagramlar Mermaid ile yazıldı; GitHub bunl
 
 ```mermaid
 flowchart LR
-  V((Ziyaretçi)) --> UC1[Kayıt ol]
-  U((Kullanıcı)) --> UC2[Giriş yap] & UC3[Bakiye gör] & UC5[Para gönder] & UC6[Geçmiş ve saga adımları] & UC7[Canlı bildirim]
-  UC5 -.include.-> UC4[Alıcıyı doğrula]
-  A((Yönetici)) --> UC8[Transferleri izle] & UC9[Hata enjekte et] & UC10[Bakiye yükle / hesap kapat] & UC11[Defteri doğrula] & UC12[Bütünlük testi] & UC13[İz sür]
-  A -.genelleme.-> U
+  V(("👤 Ziyaretçi"))
+  U(("👤 Kullanıcı"))
+  A(("👤 Yönetici"))
+  subgraph S["Dijital Cüzdan Sistemi"]
+    direction TB
+    UC1([Kayıt ol])
+    UC2([Giriş yap])
+    UC3([Bakiye gör])
+    UC5([Para gönder])
+    UC4([Alıcıyı doğrula])
+    UC6([Geçmiş ve saga adımları])
+    UC7([Canlı bildirim al])
+    UC8([Transferleri izle])
+    UC9([Hata enjekte et])
+    UC10([Bakiye yükle / hesap kapat])
+    UC11([Defteri doğrula])
+    UC12([Bütünlük testi])
+    UC13([İz sür])
+  end
+  V --- UC1
+  U --- UC2 & UC3 & UC5 & UC6 & UC7
+  UC5 -.->|"«include»"| UC4
+  UC8 & UC9 & UC10 & UC11 & UC12 & UC13 --- A
+  A -.->|"genelleme: kullanıcı işlemlerini de yapar"| U
 ```
 
 ## 2. Bileşenler
 
+![Mimari genel görünüm](img/mimari.svg)
+
+Aşağıdaki Mermaid çizimi aynı yapının metin tabanlı (sürümlenebilir) karşılığıdır.
+
 ```mermaid
-flowchart LR
-  web[Web arayüzü<br/>React · nginx :3000] -->|HTTPS/JSON + SSE| gw[API Gateway :8080<br/>JWT · RBAC · rate limit · correlation-id]
-  gw --> auth[auth-service]
-  gw --> wallet[wallet-service]
-  gw --> transfer[transfer-service<br/>saga orkestratörü]
-  gw --> audit[audit-service<br/>olay deposu · SSE · loglar]
-  transfer -->|HTTP, timeout + breaker| wallet
-  transfer -->|Lambda Invoke API, bulkhead| fraud[fraud-check λ<br/>sunucusuz]
+flowchart TB
+  web["Web arayüzü<br/>React · nginx :3000"]
+  gw["API Gateway :8080<br/>JWT · RBAC · hız sınırı · correlation-id"]
+  web -->|"HTTP/JSON + SSE"| gw
+  subgraph SV["Servisler (her biri kendi veritabanıyla)"]
+    direction LR
+    auth[auth-service]
+    wallet[wallet-service]
+    transfer["transfer-service<br/>saga orkestratörü"]
+    audit["audit-service<br/>olay deposu · SSE · loglar"]
+  end
+  gw --> auth & wallet & transfer & audit
+  transfer -->|"HTTP · timeout + breaker"| wallet
+  transfer -->|"Lambda Invoke · bulkhead"| fraud["fraud-check λ<br/>sunucusuz"]
   auth --> adb[(auth-db)]
   wallet --> wdb[(wallet-db)]
   transfer --> tdb[(transfer-db)]
   audit --> aud[(audit-db)]
-  auth & wallet & transfer -.outbox → cuzdan.events.-> mq{{RabbitMQ}}
-  mq -.user.registered.-> wallet
-  mq -.transfer.# · user.#.-> audit
-  auth & wallet & transfer & gw -.JSON log → cuzdan.logs.-> mq
+  mq{{"RabbitMQ<br/>cuzdan.events · cuzdan.logs"}}
+  auth & wallet & transfer & gw -.->|"outbox olayları · JSON loglar"| mq
+  mq -.->|"user.registered"| wallet
+  mq -.->|"transfer.# · user.# · loglar"| audit
 ```
 
 Her servisin kendi PostgreSQL veritabanı var (`auth-db`, `wallet-db`, `transfer-db`, `audit-db`).
@@ -97,14 +126,22 @@ Asenkron yolun garantileri:
 ```mermaid
 stateDiagram-v2
   [*] --> PENDING: POST /v2/transfers
-  PENDING --> FAILED: fraud reddi / yetersiz bakiye / kapalı gönderen
-  PENDING --> DEBITED: FRAUD_CHECK ✓ ve DEBIT_SENDER ✓
-  PENDING --> COMPENSATING: borç sonucu belirsiz (zaman aşımı)
-  DEBITED --> CREDITED: CREDIT_RECEIVER ✓
-  DEBITED --> DEBITED: alacak sonucu belirsiz → ileri kurtarma (yeniden dene)
-  DEBITED --> COMPENSATING: alacak kesin reddedildi (ör. alıcı kapalı)
-  CREDITED --> COMPLETED: COMPLETE
-  COMPENSATING --> ROLLED_BACK: REFUND_SENDER ✓ (vazgeçilmez, tekrar denenir)
+  PENDING --> FAILED: fraud reddi · yetersiz bakiye · kapalı hesap
+  PENDING --> DEBITED: fraud ✓ · borç ✓
+  PENDING --> COMPENSATING: borç sonucu belirsiz
+  DEBITED --> CREDITED: alacak ✓
+  DEBITED --> COMPENSATING: alacak kesin red
+  CREDITED --> COMPLETED: tamamla
+  COMPENSATING --> ROLLED_BACK: iade ✓
+  note right of DEBITED
+    Alacak sonucu belirsizse
+    adım yeniden denenir
+    (ileri kurtarma).
+  end note
+  note left of COMPENSATING
+    İade vazgeçilmezdir;
+    başarana kadar denenir.
+  end note
   COMPLETED --> [*]
   ROLLED_BACK --> [*]
   FAILED --> [*]
