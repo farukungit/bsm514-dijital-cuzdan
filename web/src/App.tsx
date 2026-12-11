@@ -17,18 +17,25 @@ import { IntegrityPage } from './pages/admin/Integrity';
 import { LedgerPage } from './pages/admin/Ledger';
 import { AccountsPage } from './pages/admin/Accounts';
 import { TracePage } from './pages/admin/Trace';
+import { City3DPage } from './lab/City3D';
+import { JourneyPage } from './lab/Journey';
+import { SequencePage } from './lab/Sequence';
 
 interface Route {
   path: string;
   label: string;
   icon: string;
   admin?: boolean;
+  lab?: boolean;
   render: () => ReactNode;
 }
 
 const ROUTES: Route[] = [
   { path: '/cuzdan', icon: 'wallet', label: 'Cüzdanım', render: () => <WalletPage /> },
   { path: '/tiyatro', icon: 'theater', label: 'Saga Tiyatrosu', render: () => <TheaterPage /> },
+  { path: '/lab/sehir', icon: 'cube', label: 'A · 3D şehir', lab: true, render: () => <City3DPage /> },
+  { path: '/lab/yolculuk', icon: 'route', label: 'B · Paranın yolculuğu', lab: true, render: () => <JourneyPage /> },
+  { path: '/lab/sekans', icon: 'sequence', label: 'C · Canlı sıralama', lab: true, render: () => <SequencePage /> },
   { path: '/admin/topoloji', icon: 'topology', label: 'Canlı topoloji', admin: true, render: () => <TopologyPage /> },
   { path: '/admin/transferler', icon: 'transfers', label: 'Tüm transferler', admin: true, render: () => <AdminTransfersPage /> },
   { path: '/admin/hata', icon: 'fault', label: 'Hata enjeksiyonu', admin: true, render: () => <FaultPage /> },
@@ -121,7 +128,9 @@ export function App() {
           <span>Ara veya git…</span>
           <span className="kbd" style={{ marginLeft: 'auto' }}>Ctrl K</span>
         </button>
-        <Nav items={allowed.filter((r) => !r.admin)} current={route.path} go={go} />
+        <Nav items={allowed.filter((r) => !r.admin && !r.lab)} current={route.path} go={go} />
+        <div className="nav-label">Vitrin · deneysel</div>
+        <Nav items={allowed.filter((r) => r.lab)} current={route.path} go={go} />
         {session.role === 'ADMIN' && (
           <>
             <div className="nav-label">Yönetim</div>

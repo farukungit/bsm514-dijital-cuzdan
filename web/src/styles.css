@@ -351,3 +351,106 @@ pre.json { margin: 0; padding: 10px; background: var(--bg); border: 1px solid va
 @keyframes pagein { from { opacity: 0; transform: translateY(6px); } }
 .card:hover { border-color: var(--line-2); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- Vitrin (deneysel sahneler) ---------- */
+.input.sm, select.input.sm { padding: 5px 8px; font-size: 12.5px; width: auto; }
+.lab-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lab-scen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.lab-narr { border: 1px solid var(--line-2); border-left-width: 4px; border-radius: 12px; padding: 10px 14px; background: var(--panel); animation: lab-in .35s ease; font-size: 13.5px; }
+.lab-narr-title { font-weight: 700; font-size: 15px; margin-bottom: 3px; }
+@keyframes lab-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* A · 3D şehir */
+.c3-view { position: relative; height: 600px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; perspective: 1500px; perspective-origin: 50% 30%; cursor: grab; user-select: none; touch-action: none;
+  background: radial-gradient(1000px 500px at 50% 20%, var(--glow-1, rgba(46,230,168,.08)), transparent 70%), var(--bg-2, var(--bg)); }
+.c3-view:active { cursor: grabbing; }
+.c3-scene { position: absolute; left: 50%; top: 44%; width: 1000px; height: 600px; margin: -300px 0 0 -500px; transform-style: preserve-3d; transition: transform .5s ease;
+  background-color: var(--panel); border-radius: 26px; box-shadow: 0 0 0 1px var(--line-2) inset;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 40px 40px; }
+.c3-roads { position: absolute; inset: 0; overflow: visible; }
+.c3-road { fill: none; stroke: var(--panel-2); stroke-width: 26; stroke-linejoin: round; stroke-linecap: round; }
+.c3-road-mark { fill: none; stroke: var(--line-2); stroke-width: 1.5; stroke-dasharray: 10 12; }
+.c3-trail { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 2 10; opacity: .9; animation: c3-dash 0.8s linear infinite; }
+@keyframes c3-dash { to { stroke-dashoffset: -24; } }
+.b3 { position: absolute; transform-style: preserve-3d; }
+.b3 .f { position: absolute; left: 0; top: 0; transform-origin: 0 0; border: 1px solid var(--line-2); transition: background .4s, box-shadow .4s; }
+.b3 .top { background: var(--panel-2); display: grid; place-items: center; }
+.b3 .s { background: color-mix(in srgb, var(--panel-2) 82%, var(--text) 8%); }
+.b3 .n { background: var(--panel); }
+.b3 .e { background: color-mix(in srgb, var(--panel-2) 70%, #000 30%); }
+.b3 .w { background: color-mix(in srgb, var(--panel-2) 88%, #000 12%); }
+.b3 .s, .b3 .n { background-image: repeating-linear-gradient(90deg, transparent 0 14px, color-mix(in srgb, var(--accent) 22%, transparent) 14px 22px); background-size: 100% 60%; background-repeat: no-repeat; background-position: 0 30%; }
+.b3.on .top { background: var(--tone); box-shadow: 0 0 40px var(--tone); }
+.b3.on .s, .b3.on .w { box-shadow: inset 0 0 30px color-mix(in srgb, var(--tone) 55%, transparent); }
+.b3.fail .top { animation: c3-alarm .5s ease 3; }
+@keyframes c3-alarm { 50% { background: var(--bad); box-shadow: 0 0 60px var(--bad); } }
+.b3-ring { width: 46px; height: 46px; border-radius: 50%; border: 3px dashed var(--accent); opacity: .6; animation: c3-spin 6s linear infinite; }
+@keyframes c3-spin { to { transform: rotate(360deg); } }
+.c3-label { position: absolute; left: 0; top: 0; transform-origin: 0 0; text-align: center; white-space: nowrap; pointer-events: none; padding: 3px 9px; border-radius: 8px; background: color-mix(in srgb, var(--panel) 86%, transparent); border: 1px solid var(--line-2); box-shadow: var(--shadow); }
+.c3-label b { display: block; font-size: 13px; }
+.c3-label span { display: block; font-size: 10.5px; color: var(--muted); }
+.b3.on .c3-label { border-color: var(--tone); }
+.c3-anchor { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+.c3-anchor > div { transform-style: preserve-3d; transform-origin: 0 0; }
+.c3-shadow { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: radial-gradient(rgba(0,0,0,.45), transparent 70%); }
+.c3-coin { position: absolute; width: 40px; height: 40px; margin: -40px 0 0 -20px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 19px; color: #0b0d12;
+  background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%), var(--tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 40%, transparent), 0 0 28px var(--tone); transform-origin: 50% 100%; }
+.c3-coin.walk { animation: c3-bob .32s ease-in-out infinite alternate; }
+.c3-coin.shake { animation: c3-shake .12s linear 6; }
+.c3-legs { position: absolute; bottom: -9px; left: 12px; width: 16px; height: 9px; border-left: 3px solid var(--tone); border-right: 3px solid var(--tone); animation: c3-step .32s linear infinite alternate; }
+@keyframes c3-bob { from { transform: translateY(0) rotate(-6deg); } to { transform: translateY(-7px) rotate(6deg); } }
+@keyframes c3-step { from { transform: skewX(25deg); } to { transform: skewX(-25deg); } }
+@keyframes c3-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.c3-float { position: absolute; transform: translate(-50%, 0); font-weight: 800; font-size: 26px; white-space: nowrap; text-shadow: 0 2px 12px rgba(0,0,0,.5); animation: c3-rise 2s ease forwards; }
+@keyframes c3-rise { from { opacity: 0; transform: translate(-50%, 20px); } 20% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -40px); } }
+.c3-hud { position: absolute; left: 14px; right: 14px; bottom: 14px; display: grid; gap: 8px; cursor: default; }
+.c3-hud .lab-narr { background: color-mix(in srgb, var(--panel) 90%, transparent); backdrop-filter: blur(6px); }
+
+/* B · Paranın yolculuğu */
+.jr-stage { display: grid; gap: 12px; }
+.jr-svg { width: 100%; height: auto; overflow: visible; }
+.jr-ground { stroke: var(--line-2); stroke-width: 10; stroke-linecap: round; }
+.jr-dash { stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 8 10; }
+.jr-st rect { fill: var(--panel-2); stroke: var(--line-2); transition: all .4s; }
+.jr-st.seen rect { stroke: var(--faint); }
+.jr-st.on rect { fill: color-mix(in srgb, var(--tone) 18%, var(--panel-2)); stroke: var(--tone); stroke-width: 2.5; filter: drop-shadow(0 0 12px var(--tone)); }
+.jr-glyph { font-size: 30px; }
+.jr-name { font-size: 12.5px; font-weight: 600; fill: var(--text); }
+.jr-sub { font-size: 10.5px; fill: var(--muted); }
+.jr-shadow { fill: rgba(0,0,0,.3); }
+.jr-coin { stroke: rgba(0,0,0,.25); stroke-width: 2; transition: fill .4s; filter: drop-shadow(0 0 10px rgba(0,0,0,.25)); }
+.jr-eye { fill: #0b0d12; }
+.jr-mouth { fill: none; stroke: #0b0d12; stroke-width: 2.4; stroke-linecap: round; }
+.jr-amount { font-size: 13px; font-weight: 800; fill: var(--text); }
+.jr-leg { stroke: var(--text); stroke-width: 3.5; stroke-linecap: round; transform-box: fill-box; transform-origin: 50% 0; }
+.jr-walk .jr-leg.l { animation: jr-leg .3s ease-in-out infinite alternate; }
+.jr-walk .jr-leg.r { animation: jr-leg .3s ease-in-out infinite alternate-reverse; }
+.jr-walk .jr-body { animation: jr-bob .3s ease-in-out infinite alternate; }
+.jr-idle .jr-body { animation: jr-breathe 2.4s ease-in-out infinite; }
+@keyframes jr-leg { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+@keyframes jr-bob { to { transform: translateY(-5px); } }
+@keyframes jr-breathe { 50% { transform: translateY(-2px); } }
+.jr-bubble rect { fill: var(--panel); stroke: var(--line-2); }
+.jr-bubble text { font-size: 12px; font-weight: 600; fill: var(--text); }
+.jr-bubble { animation: lab-in .3s ease; }
+.jr-chapters { display: grid; gap: 8px; max-height: 420px; overflow: auto; }
+.jr-ch { border: 1px solid var(--line); border-left: 4px solid; border-radius: 10px; padding: 8px 12px; animation: lab-in .35s ease; }
+.jr-ch.cur { background: var(--panel-2); }
+.jr-wf { display: grid; gap: 6px; }
+.jr-wf-row { display: grid; grid-template-columns: 150px 1fr 64px; align-items: center; gap: 8px; font-size: 12.5px; }
+.jr-wf-track { position: relative; height: 14px; background: var(--panel-2); border-radius: 7px; }
+.jr-wf-track.axis { height: 2px; background: var(--line-2); }
+.jr-wf-bar { position: absolute; top: 0; bottom: 0; border-radius: 7px; animation: lab-in .4s ease; }
+.jr-wf-bar.open { opacity: .6; animation: c3-pulse 1s ease infinite; }
+@keyframes c3-pulse { 50% { opacity: .25; } }
+.jr-wf-ms { text-align: right; font-size: 11.5px; }
+
+/* C · Canlı sıralama */
+.sq-box { max-height: 720px; overflow: auto; padding: 8px 0; }
+.sq-svg { display: block; margin: 0 auto; }
+.sq-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sq-draw .5s ease forwards; }
+.sq-reply { animation: lab-in .5s ease; }
+.sq-msg .sq-text { animation: lab-in .5s ease; }
+.sq-msg.cur .sq-text { font-weight: 700; }
+@keyframes sq-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .c3-coin, .c3-legs, .c3-trail, .jr-body, .jr-leg, .sq-line { animation: none !important; stroke-dashoffset: 0; } }
