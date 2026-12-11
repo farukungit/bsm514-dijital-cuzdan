@@ -18,7 +18,7 @@ export function WalletPage() {
     }
   }, []);
   const transfers = useLoad((s) => get<Page<Transfer>>('/v2/transfers?limit=15', s), []);
-  const ops = useLoad((s) => get<Page<Operation>>('/v1/wallets/me/operations?limit=8', s), []);
+  const ops = useLoad((s) => get<Page<Operation>>('/v1/wallets/me/operations?limit=30', s), []);
   const notes = useLoad((s) => get<Page<Notification>>('/v1/notifications?limit=6', s), []);
   const [flash, setFlash] = useState<string>();
 
@@ -40,19 +40,19 @@ export function WalletPage() {
       <PageHead title={`Merhaba, ${me.name.split(' ')[0]}`} sub="Bakiyeniz, transferleriniz ve saga adımları canlı güncellenir." />
       <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 5fr) minmax(0, 7fr)' }}>
         <div className="stack" style={{ gap: 16, alignContent: 'start' }}>
-          <WalletCard w={wallet.data} error={wallet.error} />
+          <WalletCard w={wallet.data} error={wallet.error} ops={ops.data?.items} />
           <TransferForm wallet={wallet.data} onDone={refresh} />
           <div className="card">
             <h3>Hesap hareketleri</h3>
             {ops.data?.items.length ? (
               <table className="table">
                 <tbody>
-                  {ops.data.items.map((o) => (
+                  {ops.data.items.slice(0, 8).map((o) => (
                     <tr key={o.id}>
                       <td>
                         <span className={`badge plain ${o.type === 'DEBIT' ? '' : o.type === 'REFUND' ? 'warn' : 'ok'}`}>{OP_TEXT[o.type]}</span>
                       </td>
-                      <td className="num" style={{ textAlign: 'right', color: o.type === 'DEBIT' ? 'var(--text)' : 'var(--accent)' }}>
+                      <td className="num" style={{ textAlign: 'right', whiteSpace: 'nowrap', color: o.type === 'DEBIT' ? 'var(--text)' : 'var(--accent)' }}>
                         {o.type === 'DEBIT' ? '−' : '+'}
                         {o.amount.formatted}
                       </td>
@@ -117,7 +117,8 @@ export function WalletPage() {
 
 const OP_TEXT: Record<string, string> = { DEBIT: 'Gönderim', CREDIT: 'Gelen', REFUND: 'İade', DEPOSIT: 'Yükleme' };
 
-function WalletCard({ w, error }: { w?: Wallet; error?: string }) {
+function WalletCard({ w, error, ops }: { w?: Wallet; error?: string; ops?: Operation[] }) {
+  const shown = useCountUp(w?.balance.amountMinor);
   const prev = useRef<number>();
   const [bump, setBump] = useState(false);
   useEffect(() => {
@@ -142,15 +143,25 @@ function WalletCard({ w, error }: { w?: Wallet; error?: string }) {
       </div>
     );
   return (
-    <div className="wallet-card">
-      <div className="row between">
-        <span className="muted">Kullanılabilir bakiye</span>
+    <div className={`wallet-card ${w.status === 'ACTIVE' ? '' : 'closed'}`}>
+      <div className="wc-mesh" />
+      <div className="row between" style={{ position: 'relative' }}>
+        <div className="row" style={{ gap: 12 }}>
+          <div className="wc-chip" />
+          <svg className="wc-nfc" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M8.5 8a6 6 0 0 1 0 8 M12 5.5a10 10 0 0 1 0 13 M15.5 3a14 14 0 0 1 0 18" />
+          </svg>
+        </div>
         {w.status === 'ACTIVE' ? <span className="badge ok">Aktif</span> : <span className="badge bad">Kapalı</span>}
       </div>
-      <div className={`bal ${bump ? 'bump' : ''}`}>{w.balance.formatted}</div>
-      <div className="row between">
+      <div style={{ position: 'relative' }}>
+        <div className="muted" style={{ fontSize: 12, letterSpacing: 0.4 }}>Kullanılabilir bakiye</div>
+        <div className={`bal ${bump ? 'bump' : ''}`}>{shown === undefined ? w.balance.formatted : money(shown)}</div>
+        <Spark ops={ops} />
+      </div>
+      <div className="row between" style={{ position: 'relative' }}>
         <span className="acct">{w.accountNo.replace(/(.{2})(.{4})(.{4})/, '$1 $2 $3')}</span>
-        <span className="muted">{w.ownerName}</span>
+        <span className="wc-owner">{w.ownerName}</span>
       </div>
     </div>
   );
@@ -304,7 +315,7 @@ export function TransferTable({ items, flash, admin }: { items: Transfer[]; flas
                       </>
                     )}
                   </td>
-                  <td className="num" style={{ textAlign: 'right', fontWeight: 600, color: !admin && !out && t.status === 'COMPLETED' ? 'var(--accent)' : undefined }}>
+                  <td className="num" style={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: !admin && !out && t.status === 'COMPLETED' ? 'var(--accent)' : undefined }}>
                     {!admin && t.status === 'COMPLETED' ? (out ? '−' : '+') : ''}
                     {t.amount.formatted}
                   </td>
@@ -378,5 +389,59 @@ function TransferDetail({ t }: { t: Transfer }) {
         {t.description && <span>· “{t.description}”</span>}
       </div>
     </div>
+  );
+}
+
+/** Bakiye değişince eski değerden yenisine ~0,7 sn'de sayarak geçer. */
+function useCountUp(target?: number): number | undefined {
+  const [v, setV] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    if (target === undefined) return;
+    const start = from.current ?? target;
+    if (start === target) {
+      setV(target);
+      return;
+    }
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 700);
+      const e = 1 - Math.pow(1 - k, 3);
+      setV(Math.round(start + (target - start) * e));
+      if (k < 1) raf = requestAnimationFrame(step);
+      else from.current = target;
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      from.current = target;
+    };
+  }, [target]);
+  return v;
+}
+
+/** Son hareketlerden bakiye eğrisi: her noktada işlem sonrası bakiye. */
+function Spark({ ops }: { ops?: Operation[] }) {
+  const pts = (ops ?? []).slice().reverse().map((o) => o.balanceAfter.amountMinor);
+  if (pts.length < 2) return <div className="spark-empty faint">Bakiye eğrisi ilk hareketlerden sonra görünür</div>;
+  const W = 300, H = 46;
+  const min = Math.min(...pts), max = Math.max(...pts);
+  const span = max - min || 1;
+  const xy = pts.map((v, i) => [(i / (pts.length - 1)) * W, H - 4 - ((v - min) / span) * (H - 10)] as const);
+  const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const last = xy[xy.length - 1];
+  return (
+    <svg className="spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="spk" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="var(--accent)" stopOpacity="0.35" />
+          <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L${W},${H} L0,${H} Z`} fill="url(#spk)" />
+      <path d={line} fill="none" stroke="var(--accent)" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
+      <circle cx={last[0]} cy={last[1]} r="3" fill="var(--accent)" />
+    </svg>
   );
 }

@@ -120,7 +120,7 @@ export function TopologyPage() {
             return (
               <g key={a + b}>
                 <path className={`link ${ok ? 'up' : 'down'} ${kind === 'async' ? 'async' : ''}`} d={d} style={kind === 'db' ? { opacity: 0.5 } : undefined} />
-                {hot && <path d={d} fill="none" stroke="#2ee6a8" strokeWidth="3" opacity="0.8" style={{ filter: 'drop-shadow(0 0 6px #2ee6a8)' }} />}
+                {hot && <path d={d} fill="none" stroke="var(--accent)" strokeWidth="3" opacity="0.8" style={{ filter: 'drop-shadow(0 0 6px var(--accent))' }} />}
               </g>
             );
           })}
@@ -130,7 +130,7 @@ export function TopologyPage() {
             return (
               <g key={n.id} className={`node ${st}`} transform={`translate(${n.x - W / 2},${n.y - H / 2})`}>
                 <rect width={W} height={H} rx={n.kind === 'db' ? 22 : n.kind === 'fn' ? 6 : 12} />
-                <circle cx="16" cy={H / 2} r="4.5" fill={st === 'up' ? '#2ee6a8' : st === 'down' ? '#ff5d6c' : '#5b6478'} />
+                <circle cx="16" cy={H / 2} r="4.5" fill={st === 'up' ? 'var(--accent)' : st === 'down' ? 'var(--bad)' : 'var(--faint)'} />
                 <text x="30" y="22">
                   {n.title}
                 </text>

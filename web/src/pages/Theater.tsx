@@ -21,7 +21,7 @@ const NODES: Record<NodeId, { x: number; y: number; title: string; sub: string }
 const W = 150;
 const H = 54;
 const STEP_NODE: Record<string, NodeId> = { FRAUD_CHECK: 'fraud', DEBIT_SENDER: 'sender', CREDIT_RECEIVER: 'receiver', REFUND_SENDER: 'sender', COMPLETE: 'orch' };
-const COLORS = { ok: '#2ee6a8', bad: '#ff5d6c', warn: '#ffb547', dim: '#8a93a6' };
+const COLORS = { ok: 'var(--accent)', bad: 'var(--bad)', warn: 'var(--warn)', dim: 'var(--muted)' };
 
 interface Particle {
   id: number;
