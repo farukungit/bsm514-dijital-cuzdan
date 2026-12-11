@@ -17,7 +17,7 @@ login() { curl -sf "$G/v1/auth/login" -H 'content-type: application/json' -d "{\
 ADMIN=$(login admin@cuzdan.dev 'Admin123!')
 USER=
 
-# Fraud hız kuralı (dakikada en fazla 4 transfer) senaryoları birbirine karıştırmasın diye her senaryo
+# Fraud hız kuralı (dakikada en fazla 5 transfer) senaryoları birbirine karıştırmasın diye her senaryo
 # taze bir kullanıcıyla oynanır: kayıt → cüzdan olayla açılır → yönetici ₺1.000 yükler.
 fresh() {
   local email="kaos-$(date +%s%N | tail -c 9)@cuzdan.dev" wid

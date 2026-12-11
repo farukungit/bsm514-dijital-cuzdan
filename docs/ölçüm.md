@@ -9,7 +9,7 @@ Okuma yolunun ve uçtan uca transferin artan yük altındaki davranışı. Darbo
 - Aynı anda iki senaryo koşar, ikisi de `constant-arrival-rate` (açık model; yanıt yavaşlasa da gelen yük azalmaz):
   - **okuma**: `GET /api/v2/wallets/me`.
   - **transfer**: `POST /api/v2/transfers` ve `Prefer: wait=10`. Yanıt saga bitince döner. Yanıt süresi = fraud kontrolü + borç + alacak + tamamlama, yani **saganın uçtan uca süresi**.
-- `setup()` her koşuda taze kullanıcılar açar (kayıt → cüzdan olayla açılır → yönetici ₺10.000 yükler). Fraud kuralı bir göndericiye dakikada en fazla 4 transfer izin verir. Göndericiler sırayla dağıtıldığından kullanıcı başına hız dakikada 2–3 kalır: ölçülen şey sistem, iş kuralı reddi değil.
+- `setup()` her koşuda taze kullanıcılar açar (kayıt → cüzdan olayla açılır → yönetici ₺10.000 yükler). Fraud kuralı bir göndericiye dakikada en fazla 5 transfer izin verir. Göndericiler sırayla dağıtıldığından kullanıcı başına hız dakikada 2–3 kalır: ölçülen şey sistem, iş kuralı reddi değil.
 - Ölçüm profili: demo için konan iki yapay sınır kapatıldı.
   - `DEMO_STEP_DELAY_MS=0`: arayüzde adımlar görülsün diye her adıma eklenen 600 ms bekleme yok.
   - `RATE_LIMIT_PER_MIN=1000000`: tüm yük tek IP'den geldiğinden, açık kalsaydı gateway hız sınırını ölçerdik.

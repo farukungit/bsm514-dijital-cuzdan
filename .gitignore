@@ -14,3 +14,4 @@ _ders/
 
 # k6 özet çıktıları (büyük; sayılar docs/ölçüm.md içinde)
 loadtest/sonuc/
+rapor/

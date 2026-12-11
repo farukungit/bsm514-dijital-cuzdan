@@ -5,7 +5,7 @@
 // İki eşzamanlı senaryo:
 //   okuma    → GET /v2/wallets/me, sabit istek hızı (READ_RPS)
 //   transfer → POST /v2/transfers + Prefer: wait=10; yanıt süresi = sagının uçtan uca süresi
-// Fraud kuralı bir göndericiye dakikada en fazla 4 transfer izin verir. Bu yüzden setup() USERS adet
+// Fraud kuralı bir göndericiye dakikada en fazla 5 transfer izin verir. Bu yüzden setup() USERS adet
 // kullanıcı açar ve göndericileri sırayla dağıtır: kullanıcı başına hız = TX_PER_MIN / USERS.
 import http from 'k6/http';
 import exec from 'k6/execution';
