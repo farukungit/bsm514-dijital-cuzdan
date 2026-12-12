@@ -4,6 +4,26 @@ BSM 514 dönem projesi. Mikroservis mimarisinde bir dijital cüzdan: kullanıcı
 
 ![ci](https://github.com/farukungit/bsm514-dijital-cuzdan/actions/workflows/ci.yml/badge.svg)
 
+## Hızlı deneme (3 adım)
+
+Gereken tek şey **Docker Desktop** (Windows / macOS) ya da Docker Engine + Compose (Linux). Node.js vb. kurmaya gerek yok.
+
+1. **İndirin:** bu sayfada yeşil **Code → Download ZIP**, sonra ZIP'i bir klasöre açın.
+   (ya da `git clone https://github.com/farukungit/bsm514-dijital-cuzdan.git`)
+2. **Başlatın:** Docker Desktop açıkken
+   - Windows: klasördeki **`baslat.bat`** dosyasına çift tıklayın.
+   - macOS / Linux: klasörde `sh baslat.sh`
+   - ya da her yerde: `docker compose up -d --build --wait`
+3. **Açın:** http://localhost:3000. Giriş ekranındaki hızlı giriş düğmeleriyle (Ayşe, Mehmet, Yönetici) parola yazmadan girilir.
+
+İlk başlatma imajları derlediği için 3–5 dakika sürer, sonrakiler saniyeler içinde açılır. Durdurmak için `durdur.bat` ya da `docker compose down`. 3000, 8080 ve 15672 portlarının boş olması gerekir.
+
+**Kısa gezinti önerisi:**
+- **Ayşe** ile girin → *Cüzdanım* sayfasından Mehmet'e (CZ10000003) para gönderin.
+- *Saga Tiyatrosu* veya *Vitrin* sayfalarında **Telafi** senaryosunu oynatın: kapalı hesaba gönderilen para düşülür, alacak reddedilir ve otomatik iade edilir.
+- **Yönetici** ile girin → *Hata enjeksiyonu*, *Bütünlük testi*, *Çift kayıt defteri*, *Loglar ve iz*.
+- API belgeleri: http://localhost:8080/docs/
+
 ## Tek komutla çalıştırma
 
 ```bash
