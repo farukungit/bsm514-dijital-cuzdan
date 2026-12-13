@@ -6,12 +6,21 @@ BSM 514 dönem projesi. Mikroservis mimarisinde bir dijital cüzdan: kullanıcı
 
 ## Videolar
 
-| Kurulum (≈1 dk) | Kullanım turu (≈3 dk) |
-|---|---|
-| [![Kurulum videosu](docs/video/kurulum.gif)](https://github.com/farukungit/bsm514-dijital-cuzdan/raw/main/docs/video/kurulum.mp4) | [![Kullanım videosu](docs/video/kullanim.gif)](https://github.com/farukungit/bsm514-dijital-cuzdan/raw/main/docs/video/kullanim.mp4) |
-| ZIP indirme → `baslat.bat` → http://localhost:3000. Terminal çıktısı gerçek bir taze kurulumdan alındı, bekleme hızlandırıldı. | Giriş, transfer, saga telafisi, 3D akış, yönetici paneli, çift kayıt defteri, iz ve API belgeleri. |
+Aşağıdaki önizlemeler kendiliğinden oynar (sessiz, hafif hızlandırılmış). Tam videolar: [kurulum.mp4](https://github.com/farukungit/bsm514-dijital-cuzdan/raw/main/docs/video/kurulum.mp4) · [kullanim.mp4](https://github.com/farukungit/bsm514-dijital-cuzdan/raw/main/docs/video/kullanim.mp4) (tıklayınca iner).
 
-Önizlemeler hızlandırılmıştır; sesli anlatım yoktur. Görsele tıklayınca tam video (mp4) iner: [kurulum.mp4](https://github.com/farukungit/bsm514-dijital-cuzdan/raw/main/docs/video/kurulum.mp4) · [kullanim.mp4](https://github.com/farukungit/bsm514-dijital-cuzdan/raw/main/docs/video/kullanim.mp4)
+### 1. Kurulum: indir → `baslat.bat` → localhost:3000
+
+Terminal çıktısı gerçek bir taze kurulumdan alındı; derleme beklemesi hızlandırıldı, sağ üstteki sayaç gerçek süreyi gösterir.
+
+![Kurulum](docs/video/kurulum.gif)
+
+### 2. Kullanıcı: giriş, transfer, saga telafisi, 3D akış
+
+![Kullanıcı turu](docs/video/kullanim-1.gif)
+
+### 3. Yönetici: topoloji, transferler, hata enjeksiyonu, defter, iz, API belgeleri
+
+![Yönetici turu](docs/video/kullanim-2.gif)
 
 ## Hızlı deneme (3 adım)
 
