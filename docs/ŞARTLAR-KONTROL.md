@@ -25,7 +25,7 @@ Proje yönergesindeki her şart, karşılandığı yer ve kanıt. "Kanıt" sütu
 | 19 | Senkron / asenkron tablosu | [MIMARI.md](MIMARI.md) | — |
 | 20 | Mimari kararlar | [KARARLAR.md](KARARLAR.md): K1–K12 ve yakalanan hatalar H1–H4 | — |
 | 21 | README | [../README.md](../README.md) | — |
-| 22 | Canlı demo ve savunma hazırlığı | [SAVUNMA.md](SAVUNMA.md): 3 dk demo akışı, hata enjeksiyonu, 25 soru | `scripts/kaos-demo.sh` |
+| 22 | Canlı demo | Web arayüzü (Saga tiyatrosu, hata enjeksiyonu, defter doğrulama), `baslat.bat` / `baslat.sh` | `scripts/kaos-demo.sh` |
 | 23 | Gizli bilgi depoda yok | `.env` izlenmiyor, `.env.example` var; JWT imza anahtarı auth-service açılışında üretilir (depoda anahtar yok) | `git ls-files` içinde `.env` yok |
 
 ## Şartların ötesinde
