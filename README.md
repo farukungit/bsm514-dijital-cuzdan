@@ -8,10 +8,10 @@ BSM 514 dönem projesi. Mikroservis mimarisinde bir dijital cüzdan: kullanıcı
 
 | Kurulum (≈1 dk) | Kullanım turu (≈3 dk) |
 |---|---|
-| [![Kurulum videosu](docs/video/kurulum.gif)](docs/video/kurulum.mp4) | [![Kullanım videosu](docs/video/kullanim.gif)](docs/video/kullanim.mp4) |
+| [![Kurulum videosu](docs/video/kurulum.gif)](https://github.com/farukungit/bsm514-dijital-cuzdan/raw/main/docs/video/kurulum.mp4) | [![Kullanım videosu](docs/video/kullanim.gif)](https://github.com/farukungit/bsm514-dijital-cuzdan/raw/main/docs/video/kullanim.mp4) |
 | ZIP indirme → `baslat.bat` → http://localhost:3000. Terminal çıktısı gerçek bir taze kurulumdan alındı, bekleme hızlandırıldı. | Giriş, transfer, saga telafisi, 3D akış, yönetici paneli, çift kayıt defteri, iz ve API belgeleri. |
 
-Önizlemeler hızlandırılmıştır; sesli anlatım yoktur. Tam videolar için görsele tıklayın: [kurulum.mp4](docs/video/kurulum.mp4) · [kullanim.mp4](docs/video/kullanim.mp4)
+Önizlemeler hızlandırılmıştır; sesli anlatım yoktur. Görsele tıklayınca tam video (mp4) iner: [kurulum.mp4](https://github.com/farukungit/bsm514-dijital-cuzdan/raw/main/docs/video/kurulum.mp4) · [kullanim.mp4](https://github.com/farukungit/bsm514-dijital-cuzdan/raw/main/docs/video/kullanim.mp4)
 
 ## Hızlı deneme (3 adım)
 
