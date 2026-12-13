@@ -125,5 +125,5 @@ functions/fraud-check  sunucusuz fonksiyon (Lambda RIE)
 web/                React + Vite arayüz
 tests/              birim ve uçtan uca testler
 scripts/            tip/Postman üretimi, bütünlük ve kaos betikleri
-docs/               mimari, kararlar, test tablosu, ölçüm
+docs/               proje raporu (PDF), mimari, kararlar, test tablosu, ölçüm
 ```
