@@ -4,6 +4,11 @@ BSM 514 dönem projesi. Mikroservis mimarisinde bir dijital cüzdan: kullanıcı
 
 ![ci](https://github.com/farukungit/bsm514-dijital-cuzdan/actions/workflows/ci.yml/badge.svg)
 
+**Durum: tamamlandı.** Proje 17 Aralık 2026'da canlı gösteriyle savunuldu.
+
+- Proje raporu: [docs/SDYT_Proje_Raporu_Faruk_Musa.pdf](docs/SDYT_Proje_Raporu_Faruk_Musa.pdf)
+- Savunma sunumu: [PDF](docs/sunum/SDYT_Savunma_Faruk_Musa.pdf) · [PowerPoint](docs/sunum/SDYT_Savunma_Faruk_Musa.pptx) (geçişler PowerPoint'te çalışır)
+
 ## Videolar
 
 Aşağıdaki önizlemeler kendiliğinden oynar (sessiz, hafif hızlandırılmış). Tam videolar: [kurulum.mp4](https://github.com/farukungit/bsm514-dijital-cuzdan/raw/main/docs/video/kurulum.mp4) · [kullanim.mp4](https://github.com/farukungit/bsm514-dijital-cuzdan/raw/main/docs/video/kullanim.mp4) (tıklayınca iner).
@@ -143,5 +148,5 @@ functions/fraud-check  sunucusuz fonksiyon (Lambda RIE)
 web/                React + Vite arayüz
 tests/              birim ve uçtan uca testler
 scripts/            tip/Postman üretimi, bütünlük ve kaos betikleri
-docs/               proje raporu (PDF), videolar, mimari, kararlar, test tablosu, ölçüm
+docs/               proje raporu (PDF), savunma sunumu, videolar, mimari, kararlar, test tablosu, ölçüm
 ```
